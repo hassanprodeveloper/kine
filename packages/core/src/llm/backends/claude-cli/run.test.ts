@@ -60,6 +60,8 @@ describe('claude-cli run against fake claude', () => {
   it('spawns the 08 §4 argv in the project root, with the UUID session id and the stream-json user line', async () => {
     const r = await backendOf().run(req(), ctx());
     expect(r).toMatchObject({ output: { firstLine: 'kine-spike-notes-first-line-7f3a' }, session: req().sessionId, model: 'claude-opus-5-5', backendVersion: '2.1.330', costEstimateUsd: 0.05 });
+    expect(r.tokens).toEqual({ input: 4, output: 188, cacheRead: 5647, cacheWrite: 5789 }); // recorded usage line (FB2-T02)
+    expect(r.cacheLifetimeMs).toBe(3_600_000);
     const [c] = streamCalls();
     expect(c!.argv.slice(0, 7)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--session-id']);
     expect(arg(c!.argv, '--session-id')).toMatch(UUID);
@@ -160,6 +162,33 @@ describe('claude-cli run against fake claude', () => {
     expect(c2!.argv).not.toContain('--session-id');
     expect(arg(c2!.argv, '--json-schema')).toBe(arg(c1!.argv, '--json-schema'));
     expect(JSON.parse(c2!.stdin).message.content[0].text).toBe(msg);
+  });
+
+  it('req.resume: argv has --resume and no --session-id, this turn\'s own schema, the same system text', async () => {
+    const seen: string[] = [];
+    const runner: ProcessRunner = {
+      spawn(file, args, opts) {
+        const i = args.indexOf('--append-system-prompt-file');
+        if (i >= 0 && args.includes('--resume')) seen.push(readFileSync(args[i + 1]!, 'utf8'));
+        return new NodeProcessRunner().spawn(file, args, opts);
+      },
+    };
+    const b = backendOf({ runner });
+    const first = await b.run(req(), ctx());
+    const other = { ...SCHEMA, description: 'turn two' };
+    const r = await b.run(req({ resume: first.session, sessionId: 'ignored', system: 'SYS TEXT', outputSchema: other }), ctx());
+    expect(r.session).toBe(first.session);
+    const [, c2] = streamCalls();
+    expect(arg(c2!.argv, '--resume')).toBe(first.session);
+    expect(c2!.argv).not.toContain('--session-id');
+    expect(arg(c2!.argv, '--json-schema')).toBe(JSON.stringify(other));
+    expect(seen).toEqual(['SYS TEXT']);
+  });
+
+  it('req.resume of an unknown session is llm_failed session_missing', async () => {
+    const b = backendOf();
+    const e = await failure(b, b.run(req({ resume: '00000000-0000-4000-8000-000000000000' }), ctx()));
+    expect(e).toMatchObject({ code: 'llm_failed', providerCode: 'session_missing', retryable: true });
   });
 
   it('unknown session on resume falls back to a fresh run with the issues appended (08 §5, C-6)', async () => {

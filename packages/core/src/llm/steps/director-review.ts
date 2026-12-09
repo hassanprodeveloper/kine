@@ -18,6 +18,7 @@ Judge against the brief and the profile rules the user sends. Do not repeat a fi
 export const step = defineStep<DirectorReviewInput, DirectorReviewOutput>({
   id: DIRECTOR_REVIEW_STEP_ID,
   scope: 'film',
+  session: 'fresh',
   input: DirectorReviewInputSchema,
   output: DirectorReviewOutputSchema,
   instructions: INSTRUCTIONS,

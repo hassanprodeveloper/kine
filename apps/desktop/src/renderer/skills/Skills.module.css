@@ -89,3 +89,26 @@
 
 
 
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-6);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+/* Disclosure rows start at the list's left edge: the kit's panel and trigger padding is dropped (doubled class beats the kit rule). */
+.panel.panel {
+  padding: var(--spacing-2) 0;
+}
+
+.disc.disc :global(.disclosure-button) {
+  padding-left: 0;
+  padding-right: 0;
+}

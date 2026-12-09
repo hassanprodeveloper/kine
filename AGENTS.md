@@ -6,7 +6,8 @@ Kine is an open-source Electron desktop AI film studio (script → shots → exp
 
 Every plan in this repo runs the same way, whatever its name. A **plan directory** holds `README.md` (index, slices, order), `CONVENTIONS.md` (rules for every task), `RUNBOOK.md`, `LEDGER.md` (row status), `DECISIONS.md` (append-only rulings), `OPEN.md` (questions with defaults, `A-xx` assumptions) and `tasks/` (slice notes `<slice>.md`, one card per task `<ID>.md`). `scripts/plan-run.sh` runs it: a script orchestrates, headless agents build and review one card each, `scripts/task-gate.sh` decides, the Opus verifier closes each slice. The active plan and its branch are in `docs/process/active-plan`.
 
-- **Active plan:** `docs/ui-kit/` (React Aria component system, DL-126, branch `feature/ui-redesign-using-react-aria`). Its README lists the slices, run order and parallel lanes.
+- **Active plan (this branch):** `docs/film-brain/` (per-film provider, persistent context, skills import, DL-134 to DL-137, branch `feature/film-brain`). Its README lists the slices, run order and parallel lanes.
+- **Parallel plan:** `docs/ui-kit/` (React Aria component system, DL-126, branch `feature/ui-redesign-using-react-aria`).
 - **Finished plans:** `docs/film-workflow/` (Layer 1 workflow v2, V0–V17).
 - **Finished/paused plans:** `docs/redesign/` (redesign S1–S23; `scripts/redesign-run.sh` pins it).
 - **A new plan** copies that layout, gets a line in `docs/process/active-plan`, and is cut into cards with `bash scripts/plan-run.sh --cut <slice>` before its rows run.

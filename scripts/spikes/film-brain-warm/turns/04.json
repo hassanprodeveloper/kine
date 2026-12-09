@@ -1,0 +1,36 @@
+{
+  "step": "shot.writePrompts",
+  "prompt": "Write image prompts for three shots of scene two, each with a framing and a duration in seconds.",
+  "schema": {
+    "title": "shot.writePrompts",
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "framing": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "framing",
+            "prompt",
+            "seconds"
+          ]
+        }
+      }
+    },
+    "required": [
+      "shots"
+    ],
+    "additionalProperties": false
+  }
+}

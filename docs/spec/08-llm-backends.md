@@ -42,6 +42,7 @@ interface LlmBackend {
   test(): Promise<BackendStatus>             // minimal real call, only on user action
   run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void, onUsageLimits?(u: LlmUsageLimits): void }): Promise<LlmResult>   // DL-81
   continue?(session: string, message: string, ctx): Promise<LlmResult>   // only if capabilities.sessions
+  paths?: { resume?: boolean; images?: boolean }   // implementation markers: run() honours LlmRequest.resume / delivers image attachments (18 §5); required by contextMode 'session' / vision
   mapError(err: unknown): KineError          // → generic llm_* codes, with `backend`
 }
 
@@ -50,18 +51,21 @@ LlmCapabilities = {
   vision: boolean                            // can look at images (draft review, sheets)
   fileAccess: 'tool-read' | 'inline-only'    // reads project files itself, or needs attachments inlined
   sessions: boolean, streaming: boolean
-  effortLevels?: string[], models: string[] | 'free-text'
+  contextMode: 'session' | 'replay'          // DL-135: one warm session per film, or the pack replayed per step (18 §4); built (FB2-T03)
+  effortLevels?: string[], models: string[] | 'free-text', modelLabels?: Record<string,string>  // display name per model id (from the manifest)
   maxInputTokens?: number
   usage: 'tokens' | 'cost-estimate' | 'none'
 }
 
-LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */, user: string,
+LlmRequest = { stepId, runId, sessionId, resume? /* follow-up turn of the film session: continue session `resume` instead of starting `sessionId`; built, FB2-T03 */, system: string /* step instructions */, user: string,
                skills?: { name, body }[] /* ordered, resolved by core/skills (11 §5; enabled and existing only); the backend decides how the CLI gets them; the runner records name + sha256 of the body in llm_run.skills_json */,
-               attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?,
+               attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?, fromFilm? /* model and effort are the film brain's (18 §2); backend settings do not override them */,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
 
 LlmResult = { output: unknown /* validated by runner */, text?: string, session?: string,
-              usage?: object, costEstimateUsd?: number, backendVersion: string, model?: string }
+              usage?: object, costEstimateUsd?: number,
+              tokens?: { input, output, cacheRead, cacheWrite } /* non-negative integers; absent when the backend reports none (18 §4.6) */,
+              cacheLifetimeMs?: number /* how long the backend keeps its prompt cache warm */, backendVersion: string, model?: string }
 ```
 
 ### Capability matching
@@ -78,7 +82,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 | Item | Decision |
 |---|---|
-| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). |
+| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). A film's backend comes from its brain (DL-134, DL-136, [18](18-film-brain.md) §2, §5); `llm.default` serves `studio`/`app` scope and new films. Per-film resolution built (FB3-T02a). |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
 | Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |
@@ -99,6 +103,7 @@ Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, 
 | `codex-cli` | User's own Codex CLI login | Same subscription-through-CLI model, other vendor | Post-V1; flags UNVERIFIED |
 | `openai-compatible` | API key + base URL | OpenAI, Gemini, OpenRouter, self-hosted gateways | Post-V1 |
 | `local` | none | Models on the user's own hardware (Ollama, LM Studio, llama.cpp); private/offline | Post-V1; vision and structured output depend on the model |
+| `acp` | the agent's own login | One generic backend for CLI agents that speak the Agent Client Protocol (Gemini CLI, Droid, OpenCode, Antigravity and similar), with a small launch spec per agent (DL-136) | Post-V1; transport and resume VERIFIED, no structured-output field so `prompt-only`, per-turn usage Draft ([18](18-film-brain.md) §5; decision: deferred, `docs/film-brain/DECISIONS.md` FB3-T04) |
 
 ### Rules that keep it pluggable (enforced)
 
@@ -108,6 +113,7 @@ Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, 
 | Steps, runner, schema, renderer contain no vendor flags or vendor names (except backend `displayName`/messages) | lint rule (restricted strings) + review |
 | Every backend passes the same **backend conformance suite** (fake transport; success, invalid→valid, auth missing, limit, timeout, cancel, capability missing) | [14](14-testing.md) |
 | Adding a backend = new folder + registry entry + settings schema + conformance fixtures; no change to steps, events, canvas or DB schema | review checklist |
+| A declared capability without its implementation fails registration (`checkCapabilities`: sessions needs `continue`, contextMode `session` needs `paths.resume`, vision needs `paths.images`); runs at engine start | unit test + conformance case |
 | Removing/disabling a backend leaves steps intact; nodes using an unavailable backend pause with `llm_not_installed` | unit test |
 
 §7–§11 (steps, film context, context assembly, draft review, logging) are **backend-agnostic**. §1–§6 describe the `claude-cli` backend.
@@ -208,7 +214,7 @@ env = §3
 | `--input-format stream-json` | Prompt sent as a JSON user message on stdin (print mode only) | https://code.claude.com/docs/en/cli-reference.md · local help 2.1.330 |
 | `--output-format stream-json` + `--verbose` | NDJSON events on stdout: init (session, model, tools), assistant/tool events, final `result` message (same fields as `json` mode). Gives live progress (`llm.progress`, volatile), early auth/limit detection, and partial logs if the run is killed. `--verbose` is used with stream-json in the docs examples. | https://code.claude.com/docs/en/headless.md |
 | `--session-id <uuid>` | Kine generates the session UUID before spawn (must be a valid UUID, not a ULID), stores it on `llm_run.session_id` → known even if the process dies | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md (documented) |
-| `--resume <session-id>` | Follow-up turn in the same session — used only for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context | https://code.claude.com/docs/en/headless.md |
+| `--resume <session-id>` | Follow-up turn in the same session — used for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context, and for film session turns (18 §4) when warm mode is on: `LlmRequest.resume` (built, FB2-T03) continues that session with the turn's own `--json-schema`, `--model`, `--effort` and the same system file; an unknown id maps to `llm_failed`, `providerCode: 'session_missing'`, retryable | https://code.claude.com/docs/en/headless.md |
 | `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. With `--output-format stream-json` it works: `structured_output` arrives in the `result` event, VERIFIED 2026-11-27 on 2.1.330 (S2.3 read-schema, 1 run, `fixtures/read-schema-events.json`; S2.4, 13 runs). Schema dialect: draft-07 (DL-67). Not verified: invalid-output behaviour, `error_max_structured_output_retries`, schema + stream-json in a resumed turn. The `json` fallback (C-6) is not needed. | https://code.claude.com/docs/en/cli-reference.md |
 | `--tools "Read,Glob,Grep"` / `--tools ""` | Restrict built-ins; Glob/Grep listed explicitly (not in macOS default set) | same |
 | `--disallowedTools` | Belt and braces: removes write/exec/web/agent tools and all MCP tools even if a default changes | same |
@@ -218,8 +224,8 @@ env = §3
 | `--max-turns` | Bound agent loop. Accepted by 2.1.330 although absent from `--help` (S2.1–S2.3, VERIFIED 2026-11-27) | same |
 | `--append-system-prompt-file` | Step instructions appended to the default system prompt (plus, for a run with skills, the skill bodies, 11 §5) | same |
 | `--add-dir <tmp>/run-<runId>` + `Skill` in `--tools` | **Not used in V1.** VERIFIED FAIL 2026-12-02 (S6-T23, CLI 2.1.333): skills in the folder's `.claude/skills/` do not load under `--safe-mode`. Runs with skills use the fallback of 11 §5 (skill bodies appended to `--append-system-prompt-file`). Without `--safe-mode` the route works and `Skill` must be in `--tools` (`docs/spikes/S6-skills.md`) | https://code.claude.com/docs/en/skills |
-| `--model` | Optional user setting (alias or full name) | local help |
-| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings. Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
+| `--model` | Film steps: the film brain (18 §2); other steps: the setting, else the step default (alias or full name) | local help |
+| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; film steps: the film brain (18 §2); other steps: the setting, else the step default (§7). Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
 
 **User config (opt-in):** Settings → Claude CLI → Advanced "Use my Claude Code config (CLAUDE.md, skills, hooks, MCP servers)" (`claude.inheritUserConfig`, default **off**). When on, `--safe-mode` and `--strict-mcp-config` are dropped; `--tools`, `--disallowedTools` and `dontAsk` stay, so Kine runs remain read-only.
 
@@ -247,6 +253,8 @@ Stream handling: read stdout line by line; each line is one JSON event. `init` �
 | `session_id` | stored on `llm_run` | VERIFIED |
 | `total_cost_usd` | stored as `cost_estimate_usd`, labelled "CLI estimate" (client-side, not billing) | VERIFIED |
 | `usage`, `modelUsage` | stored in run folder | VERIFIED |
+| `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens`, `usage.cache_creation_input_tokens` | `LlmResult.tokens` `input`, `output`, `cacheRead`, `cacheWrite`; `tokens` only when all four are numbers (a missing field gives none, never a 0); stored on `llm_run` as reported (per run or cumulative on a resumed run is UNVERIFIED, UV-FB-3) | VERIFIED (2.1.330, `fixtures/schema-stream.ndjson`) |
+| `usage.cache_creation.ephemeral_1h_input_tokens` / `ephemeral_5m_input_tokens` | `LlmResult.cacheLifetimeMs` = 3600000 when the 1h count is > 0, else 300000 when the 5m count is > 0, else absent | VERIFIED (1h seen in the fixture; 5m is the documented default, RF/ A2) |
 | `type` = `rate_limit_event` | a line before the result: `rate_limit_info` → `LlmUsageLimits` through `ctx.onUsageLimits` (DL-81). `status`, `resetsAt`, `utilization` documented (SDK `SDKRateLimitEvent`); `rateLimitType`, `unifiedWindows.{five_hour,seven_day}` observed on 2.1.333 only | VERIFIED (docs + local spike) / UNVERIFIED (unifiedWindows) |
 | `num_turns`, `duration_ms` | present on every success run seen (S2.2–S2.4); also `terminal_reason`, `stop_reason`, `permission_denials`. `num_turns` is 2 for a text step (one turn is the `StructuredOutput` call) and 3 for a one-`Read` step | VERIFIED 2026-11-27 |
 
@@ -286,7 +294,7 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
-Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
+**Context modes (DL-135, [18](18-film-brain.md) §4):** in `replay` mode (the default until the warm-mode gate, 18 §4.7) every step starts a **fresh session** (`--session-id`) and only the invalid-output retry resumes; in `session` mode `film`-scope text steps share the film's one warm session, while independent checks, `runChunks` and `studio`/`app` steps still start fresh. Either way the context is assembled, not dumped (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
@@ -322,6 +330,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `take.endState` | V8-T11 | the take's last-frame `keyframe` asset, shot `subjectAction`, last cut `action`, `shot_look` subject names | `TakeEndStateOutputSchema` (pose, position, light 1–200, props) | inline instructions in `packages/core/src/llm/steps/take-end-state.ts`, no SKILL.md (DL-119) | vision step (DL-117 pattern); scope film; tools Read/Glob/Grep; max turns 4; effort low; §9 | not applicable |
 | `sound.plan` | V12-T09 (built; `scene.writeSoundPlan`) | scene, scene bible, its cuts, profile | `SoundPlanOutputSchema` (`{plan: SoundPlan}`; ambience, foley, music state, an entry per cut, silences, J/L transitions, `isTurn`) | none (inline; instructions in `packages/core/src/llm/steps/sound-plan.ts`) | §9 assembly; this scene's slugline, summary, bible, its shots in `order_key` order with each cut's `ord`, `startSec`, `endSec`, `action`, `dialogue`, the effective profile's `soundRules`, the previous scene's `music.state` when it has a plan; no other scene's text; effort `medium`, max turns 3, tools none; `postValidate`: every cut has at least one entry, no unknown shot or cut | required |
 | `director.review` | V12-T05 (built; `director.review`, `packages/core/src/commands/director/review.ts`) | film brief, video type and profile, per-scene summaries, sound plan summary, lint findings, failed-review counts | `DirectorReviewOutputSchema` (one batched fix list, at most 30) | none (inline; instructions in `packages/core/src/llm/steps/director-review.ts`) | §9 assembly; effort `high`, max turns 3, tools none, no cap on the run beyond the step timeout; `postValidate` refuses an unknown scene or shot id and a `film` target with an id; V5 adds the treatment summary (DL-121) | required |
+| `skills.triage` (DL-137) | built (FB4-T03; app-scope, `packages/core/src/llm/steps/skills-triage.ts`, run by `createTriager` in `packages/core/src/skills/index/triage.ts`) | `SkillsTriageInputSchema`: the fixed `KINE_PURPOSE` line and 1–40 `{id, name, description ≤ 300 chars}` | `SkillsTriageOutputSchema`: `{results: {id, relevant, reason (1–12 words)}[]}`; `postValidate` rejects unknown or duplicate ids | none (inline; `fresh` session, no tools, effort `low`, max turns 2; the model is the source's `triageModel`, `haiku` for Claude Code) | name and description only, quoted as data between `<skills_data>` markers; no body, path or film data | `skills-triage.demo.ts`: rule-based on `DEMO_TRIAGE_WORDS`, no model |
 
 `script.extract` fields:
 
@@ -384,6 +393,8 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
 
 ## 9. Per-call context assembly
+
+**Film session (DL-135):** in `session` mode `filmPreamble` is sent once as the context pack ([18](18-film-brain.md) §3) and each later step sends only the rows of the table below; the lessons block (DL-100) and the treatment summary always travel in the step's own message.
 
 **Treatment summary (V5, DL-121).** `treatmentSummary(treatment)` adds the treatment's logline, chosen structure name, arc and beats, at most 2,000 characters, to the contexts of `scene.plan`, `director.review` and `script.extract` when `context/treatment.json` exists; without a treatment those contexts are unchanged.
 

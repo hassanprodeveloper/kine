@@ -1,0 +1,4 @@
+{
+  "enabledPlugins": { "fake-plugin@fake-market": true, "off-plugin@fake-market": false },
+  "apiKeyHelper": "DO-NOT-READ"
+}

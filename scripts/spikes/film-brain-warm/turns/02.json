@@ -1,0 +1,40 @@
+{
+  "step": "scene.plan",
+  "prompt": "Plan the three scenes: for each give a title, a time of day, a location and a one-sentence beat.",
+  "schema": {
+    "title": "scene.plan",
+    "type": "object",
+    "properties": {
+      "scenes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "timeOfDay": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "beat": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "timeOfDay",
+            "location",
+            "beat"
+          ]
+        }
+      }
+    },
+    "required": [
+      "scenes"
+    ],
+    "additionalProperties": false
+  }
+}

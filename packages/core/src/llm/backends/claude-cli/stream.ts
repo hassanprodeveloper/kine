@@ -177,3 +177,24 @@ export function parseUsageLimits(ev: Ev, backend: string, observedAt: number): L
   }
   return windows.length === 0 ? null : { backend, observedAt, windows };
 }
+
+const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+
+/** Vendor-neutral token counts and cache lifetime from the `result` usage (RF/ A2, A3; 08 §5). */
+export function usageOf(result: ResultEvent): { tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number }; cacheLifetimeMs?: number } {
+  const u = result.usage;
+  if (u === undefined) return {};
+  const out: ReturnType<typeof usageOf> = {};
+  const input = count(u.input_tokens);
+  const output = count(u.output_tokens);
+  const cacheRead = count(u.cache_read_input_tokens);
+  const cacheWrite = count(u.cache_creation_input_tokens);
+  if (input !== undefined && output !== undefined && cacheRead !== undefined && cacheWrite !== undefined) out.tokens = { input, output, cacheRead, cacheWrite };
+  const cc = u.cache_creation;
+  if (typeof cc === 'object' && cc !== null) {
+    const c = cc as Record<string, unknown>;
+    if ((count(c.ephemeral_1h_input_tokens) ?? 0) > 0) out.cacheLifetimeMs = 3_600_000;
+    else if ((count(c.ephemeral_5m_input_tokens) ?? 0) > 0) out.cacheLifetimeMs = 300_000;
+  }
+  return out;
+}

@@ -42,6 +42,7 @@ Never invent a problem the frames do not show. Report only what you can see.`;
 export const step = defineStep<TakeReviewInput, TakeReviewOutput>({
   id: TAKE_REVIEW_STEP_ID,
   scope: 'film',
+  session: 'fresh',
   input: InputSchema,
   output: TakeReviewOutputSchema,
   instructions: INSTRUCTIONS,

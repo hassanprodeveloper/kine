@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf, resultText } from './stream';
+import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf, resultText, usageOf } from './stream';
 
 const fx = (n: string): string => readFileSync(fileURLToPath(new URL(`../../../../test/fixtures/claude-cli/${n}`, import.meta.url)), 'utf8');
 
@@ -111,5 +111,26 @@ describe('parseUsageLimits (DL-81)', () => {
       info({ unifiedWindows: { five_hour: { utilization: 'x' }, other: { utilization: 0.1 } } }),
       info({ unifiedWindows: 'nope' }),
     ]) expect(parseUsageLimits(ev, 'b', 1)).toBeNull();
+  });
+});
+
+describe('usageOf (FB2-T02, RF/ A2 A3)', () => {
+  const s = new NdjsonSplitter();
+  s.push(fx('schema-stream.ndjson'));
+  s.end();
+  const r = findResult(s.events);
+  it('maps the recorded usage line and the 1h cache lifetime', () => {
+    expect(usageOf(r!)).toEqual({ tokens: { input: 4, output: 188, cacheRead: 5647, cacheWrite: 5789 }, cacheLifetimeMs: 3_600_000 });
+  });
+  it('edited copies: 5m-only gives 300000; a missing field gives no tokens', () => {
+    const u = r!.usage as Record<string, unknown>;
+    const five = { ...r!, usage: { ...u, cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 9 } } };
+    expect(usageOf(five).cacheLifetimeMs).toBe(300_000);
+    const rest = { ...u };
+    delete rest.cache_read_input_tokens;
+    const missing = usageOf({ ...r!, usage: rest });
+    expect(missing.tokens).toBeUndefined();
+    expect(usageOf({ ...r!, usage: { ...u, cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 } } }).cacheLifetimeMs).toBeUndefined();
+    expect(usageOf({ type: 'result' })).toEqual({});
   });
 });

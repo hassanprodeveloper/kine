@@ -14,6 +14,7 @@ export function answerS6Query(seed: S6Seed, type: string): unknown {
   if (type === 'provider.list') return { providers: seed.providers.map((r) => (r.testedAt === null ? r : { ...r, testedAt: Date.now() })) };
   if (type === 'catalog.models') return { models: seed.models ?? [], availability: [], optionSpecs: {} };
   if (type === 'skill.list') return seed.skills;
+  if (type === 'skill.sources') return seed.skillSources ?? { skills: [], sources: [] };
   if (type === 'storage.freeSpace') return seed.freeSpace;
   if (type === 'projects.list') return { projects: [] };
   if (type === 'tracker.activity') return { running: seed.running ?? 0 };
@@ -30,6 +31,12 @@ export function answerS6Command(seed: S6Seed, type: string, payload?: unknown): 
   if (type === 'skill.duplicate') return { name: `${name}-copy` };
   if (type === 'skill.import') return { name: (payload as { path?: string } | undefined)?.path?.split('/').pop() ?? 'imported' };
   if (type === 'skill.delete') return { name };
+  if (type === 'skill.scan') return { counts: { relevant: 0, hidden: 0, pending: 0 }, sources: seed.skillSources?.sources ?? [] };
+  if (type === 'skill.addFromClaude') {
+    const ids = (payload as { ids?: string[] } | undefined)?.ids ?? [];
+    return { added: ids.map((id) => ({ id, name: id.split(':').pop() ?? id })), refused: [] };
+  }
+  if (type === 'skill.setRelevance') return { id: (payload as { id?: string } | undefined)?.id ?? '' };
   return type === 'llm.detect' ? seed.llmDetect : undefined;
 }
 

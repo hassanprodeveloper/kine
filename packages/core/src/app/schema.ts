@@ -1,4 +1,5 @@
-import { blob, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { blob, check, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // app.db tables (02 §4, Q-1-17). skill_version = B.00; no app kv (Q-1-18).
 export const projects = sqliteTable('projects', {
@@ -75,3 +76,23 @@ export const modelLesson = sqliteTable('model_lesson', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+/** DL-137 (3), 02 §4: the skill scan cache; `override` is the user's Show/Hide and survives every scan. */
+export const skillIndex = sqliteTable('skill_index', {
+  id: text('id').primaryKey(),
+  source: text('source').notNull(),
+  pluginName: text('plugin_name'),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  path: text('path').notNull(),
+  sha256: text('sha256').notNull(),
+  mtime: text('mtime').notNull(),
+  relevance: text('relevance', { enum: ['pending', 'relevant', 'hidden'] }).notNull().default('pending'),
+  reason: text('reason'),
+  triagedSha: text('triaged_sha'),
+  override: text('override', { enum: ['show', 'hide'] }),
+  triagedAt: text('triaged_at'),
+}, (t) => [
+  check('skill_index_relevance_check', sql`${t.relevance} in ('pending','relevant','hidden')`),
+  check('skill_index_override_check', sql`${t.override} is null or ${t.override} in ('show','hide')`),
+]);

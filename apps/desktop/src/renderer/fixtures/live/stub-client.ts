@@ -3,7 +3,7 @@
 import type { PreflightIssueDto, QueryMap } from '@kine/schema';
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
-import type { LiveSeed } from './seed';
+import { LIVE_PROJECT_ID, SEED_BRAIN_OPTIONS, type LiveSeed } from './seed';
 
 /** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
 const WRITE_PROMPT_DELAY_MS = 1200;
@@ -38,6 +38,11 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
   if (type === 'take.reviseEstimate') return seed.reviseEstimate;
+  if (type === 'brain.options') return SEED_BRAIN_OPTIONS;
+  if (type === 'brain.state') {
+    const idle = { session: { state: 'none' as const, estTokens: 0, turns: 0, lastTurnAt: null }, totals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, lastHitRatio: null };
+    return { brain: seed.brain ?? SEED_BRAIN_OPTIONS.default, ...(seed.brainSession ?? idle) };
+  }
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'lessons.list') {
     const status = (payload as { status?: string } | undefined)?.status;
@@ -307,6 +312,20 @@ export function createStubPort(seed: LiveSeed): StubPort {
             () => reply({ kind: 'result', id: m.id, ok: true, data: { issues: [{ category: 'character_inconsistency', severity: 'high', note: 'The jacket color differs between views.' }, { category: 'outfit_or_prop_drift', severity: 'low', note: 'The left hand is cropped.' }], suggestions: ['Keep the jacket red in every view.'] } }),
             WRITE_PROMPT_DELAY_MS,
           );
+          return;
+        }
+        // `film.setBrain` (FB1-T03): merged over the seeded brain, so a reopen shows the saved value.
+        if (m.type === 'film.setBrain') {
+          seed.brain = { ...(seed.brain ?? SEED_BRAIN_OPTIONS.default), ...(m.payload as object) };
+          reply({ kind: 'result', id: m.id, ok: true, data: { brain: seed.brain } });
+          return;
+        }
+        // `brain.reset` (FB2-T05): the session reads `reset` with zeros, and `brain.updated` follows like the engine's event.
+        if (m.type === 'brain.reset') {
+          seed.brainSession = { session: { state: 'reset', estTokens: 0, turns: 0, lastTurnAt: null }, totals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, lastHitRatio: null };
+          reply({ kind: 'result', id: m.id, ok: true, data: { state: 'reset' } });
+          seq += 1;
+          reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'brain.updated', entityId: LIVE_PROJECT_ID, data: { projectId: LIVE_PROJECT_ID, state: 'reset', estTokens: 0, turns: 0 } }] });
           return;
         }
         // `film.updateGuide`: an empty guide is refused as the engine does (S18-T06); otherwise the next revision, source `user`.

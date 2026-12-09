@@ -28,8 +28,8 @@ export async function exportFilmFolder(client: Pick<ReturnType<typeof getKine>, 
   return (await client.command('project.exportFolder', { projectId, destination: path })).path;
 }
 
-export function createPayload({ name, brief, defaultVideoModel, videoType, preferences }: NewFilmValues, withProfiles: boolean) {
-  return { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}), ...(withProfiles ? { videoType, preferences } : {}) };
+export function createPayload({ name, brief, defaultVideoModel, videoType, preferences, brain }: NewFilmValues, withProfiles: boolean) {
+  return { name, brief, ...(brain !== undefined ? { brain } : {}), ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}), ...(withProfiles ? { videoType, preferences } : {}) };
 }
 
 export default function HomeScreen() {
@@ -81,11 +81,11 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const create = async ({ name, brief, defaultVideoModel, videoType, preferences, custom }: NewFilmValues): Promise<void> => {
+  const create = async ({ name, brief, defaultVideoModel, videoType, preferences, custom, brain }: NewFilmValues): Promise<void> => {
     setCreating(false);
     setError(null);
     try {
-      const made = await getKine().command('project.create', createPayload({ name, brief, defaultVideoModel, videoType, preferences, custom }, profiles.length > 0));
+      const made = await getKine().command('project.create', createPayload({ name, brief, defaultVideoModel, videoType, preferences, custom, brain }, profiles.length > 0));
       await refresh();
       // project.create leaves the film closed; opening is a separate, explicit step (Q-1-77).
       await open(made.id);

@@ -1,0 +1,1 @@
+ALTER TABLE `project` ADD `brain_json` text DEFAULT '{}' NOT NULL;

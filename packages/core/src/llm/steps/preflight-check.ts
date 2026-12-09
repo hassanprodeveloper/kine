@@ -37,6 +37,7 @@ Return one JSON object that matches the schema: ok (true when you found nothing)
 export const step = defineStep<PreflightCheckInput, PreflightCheckOutput>({
   id: PREFLIGHT_CHECK_STEP_ID,
   scope: 'film',
+  session: 'fresh',
   input: InputSchema,
   output: PreflightCheckOutputSchema,
   instructions: INSTRUCTIONS,

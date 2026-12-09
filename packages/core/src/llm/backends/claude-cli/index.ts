@@ -18,6 +18,7 @@ import type { LlmBackend, LlmRunCtx } from '../../backend';
 import { checkClaudeAuth, testClaude, type ClaudeRunDeps } from './auth';
 import { BACKEND_ID, detectClaudeCli, type DetectDeps } from './detect';
 import { childEnv } from './env';
+import { CLAUDE_EFFORT_LEVELS, CLAUDE_MODELS } from './models';
 import { openClaudeLogin } from './login';
 import { SessionMissing, mapClaudeError } from './map-error';
 import { NPM_SHIM_HINT, composePrompt, isBatchShim, runClaude, type ClaudeBinary, type RunDeps } from './run';
@@ -28,9 +29,11 @@ export const CLAUDE_CLI_CAPABILITIES: LlmCapabilities = {
   fileAccess: 'tool-read',
   sessions: true,
   streaming: true,
-  effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
-  models: 'free-text',
+  effortLevels: CLAUDE_EFFORT_LEVELS,
+  models: CLAUDE_MODELS.map((m) => m.id),
+  modelLabels: Object.fromEntries(CLAUDE_MODELS.map((m) => [m.id, m.label])),
   usage: 'cost-estimate',
+  contextMode: 'session',
 };
 
 export interface ClaudeCliDeps {
@@ -138,6 +141,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     auth: 'cli-login',
     settingsSchema: ClaudeCliSettingsSchema,
     capabilities: () => Promise.resolve(CLAUDE_CLI_CAPABILITIES),
+    paths: { resume: true, images: true },
     detect,
     async checkAuth() {
       const base = await detect();
@@ -166,6 +170,18 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
       );
     },
     async run(req: LlmRequest, ctx: LlmRunCtx) {
+      if (req.resume !== undefined) {
+        // A follow-up turn of the film session (spec 18 §4): continue `resume`, with this turn's own schema, model and effort.
+        const session = req.resume;
+        remember({ ...req, sessionId: session });
+        return runClaude(run, req, ctx, { resume: session, prompt: composePrompt(req) }).catch((e: unknown) => {
+          sessions.delete(session);
+          if (e instanceof SessionMissing) {
+            throw kineError('llm_failed', 'The film session was not found', { scope: 'llm', at: deps.now(), providerCode: 'session_missing', retryable: true });
+          }
+          return forgetOnMissing(e);
+        });
+      }
       remember(req);
       // Kept after success for the one `continue` the runner may send; a failed run has no session worth resuming.
       return runClaude(run, req, ctx).catch((e: unknown) => {

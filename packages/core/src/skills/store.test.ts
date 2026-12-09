@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppSettingsSchema } from '@kine/schema';
 import { buildSkillMd, parseSkillMd } from './frontmatter';
-import { duplicateSkill, listSkills, saveSkill, setEnabled, deleteGuard, type SkillRoots, type SkillState } from './store';
+import { duplicateSkill, listSkills, saveSkill, setEnabled, deleteGuard, stateAfterDelete, type SkillRoots, type SkillState } from './store';
 import { skillWarnings, validateSkillFields } from './validate';
 
 let r: SkillRoots;
-const empty: SkillState = { added: {}, disabled: [] };
+const empty: SkillState = { added: {}, disabled: [], imported: {} };
 const NOW = '2026-12-02T10:00:00.000Z';
 
 beforeEach(() => {
@@ -62,8 +62,9 @@ describe('save', () => {
     mkdirSync(join(d, 'references'), { recursive: true });
     writeFileSync(join(d, 'references', 'n.md'), 'notes');
     writeFileSync(join(d, 'SKILL.md'), '---\nname: old\ndescription: d\nallowed-tools: Read Grep\nmetadata:\n  author: me\n---\nB');
-    const res = await save({ name: 'new', previousName: 'old', description: 'd2', instructions: 'B2' }, { added: { old: 'T0' }, disabled: ['old'] });
-    expect(res).toMatchObject({ ok: true, state: { added: { new: 'T0' }, disabled: ['new'] } });
+    const res = await save({ name: 'new', previousName: 'old', description: 'd2', instructions: 'B2' }, { added: { old: 'T0' }, disabled: ['old'], imported: { old: { from: '/src/old', sha256: 'h' } } });
+    expect(res).toMatchObject({ ok: true, state: { added: { new: 'T0' }, disabled: ['new'], imported: { new: { from: '/src/old', sha256: 'h' } } } });
+    expect(res.ok && res.state.imported).not.toHaveProperty('old');
     expect(existsSync(d)).toBe(false);
     const nd = join(r.userData, 'skills', 'new');
     expect(readFileSync(join(nd, 'references', 'n.md'), 'utf8')).toBe('notes');
@@ -108,9 +109,14 @@ describe('duplicate, delete, enable, list', () => {
     expect(rows.map((x) => x.enabled)).toEqual([false, true, true]);
     expect(setEnabled(r, s, 'ghost', true)).toEqual({ ok: false, code: 'not_found' });
   });
+  it('deleting an imported skill drops its imported entry', () => {
+    const s: SkillState = { added: { a: 'T', b: 'T' }, disabled: ['a'], imported: { a: { from: '/x', sha256: 'h' }, b: { from: '/y', sha256: 'i' } } };
+    expect(stateAfterDelete(s, 'a')).toEqual({ added: { b: 'T' }, disabled: [], imported: { b: { from: '/y', sha256: 'i' } } });
+  });
   it('absent skills settings parse to [] and {}', () => {
     const s = AppSettingsSchema.parse({});
     expect(s['skills.disabled']).toEqual([]);
     expect(s['skills.added']).toEqual({});
+    expect(s['skills.imported']).toEqual({});
   });
 });

@@ -48,7 +48,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
     operations: ['style.derive', 'shot.check', 'shot.fixIssues', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
     queries: [],
   },
-  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'filmContext.update', 'filmContext.update', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'look.lock', 'look.setCrops', 'sheet.revise', 'take.contentRewrite', 'lesson.promoteToApp', 'scene.recheckFixRound', 'node.retry', 'shot.updateMany', 'card.createKeyframe', 'scene.resume', 'shot.setLook'], queries: ['film.context'] },
+  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'film.setBrain', 'brain.reset', 'filmContext.update', 'filmContext.update', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'look.lock', 'look.setCrops', 'sheet.revise', 'take.contentRewrite', 'lesson.promoteToApp', 'scene.recheckFixRound', 'node.retry', 'shot.updateMany', 'card.createKeyframe', 'scene.resume', 'shot.setLook'], queries: ['film.context', 'brain.state'] },
   {
     stage: 'exports',
     operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
@@ -71,7 +71,7 @@ const ex = (reason: string, ...types: string[]): { type: string; reason: string 
 
 export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound', 'studio.generate', 'studio.retry', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity', 'provider.resume'),
-  ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
+  ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import', 'skill.scan', 'skill.setRelevance', 'skill.addFromClaude'),
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   ...ex(EXTERNAL, 'look.setVoiceRef'),

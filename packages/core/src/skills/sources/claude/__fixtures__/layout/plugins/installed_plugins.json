@@ -1,0 +1,7 @@
+{
+  "plugins": {
+    "fake-plugin@fake-market": [
+      { "scope": "user", "installPath": "plugins/cache/fake-market/fake-plugin/1.0.0", "version": "1.0.0" }
+    ]
+  }
+}

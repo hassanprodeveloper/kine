@@ -28,6 +28,21 @@ export const SkillSelectPayloadSchema = z.strictObject({
 });
 export const SkillSelectResultSchema = z.strictObject({ names: z.array(z.string()) });
 
+/** FB4-T02 (DL-137 (3), 18 §6): the From Claude Code index. Counts are effective relevance (override applied). */
+export const SkillCountsSchema = z.strictObject({ relevant: z.number().int(), hidden: z.number().int(), pending: z.number().int() });
+export const SkillSourceStatusSchema = z.strictObject({ id: z.string(), displayName: z.string(), status: z.enum(["ok", "not_available"]) });
+export const SkillScanPayloadSchema = z.strictObject({ refresh: z.boolean().optional() });
+export const SkillScanResultSchema = z.strictObject({ counts: SkillCountsSchema, sources: z.array(SkillSourceStatusSchema) });
+export const SkillSetRelevancePayloadSchema = z.strictObject({ id: z.string().min(1), override: z.enum(["show", "hide"]).nullable() });
+export const SkillSetRelevanceResultSchema = z.strictObject({ id: z.string() });
+
+/** FB4-T05 (DL-137 (5), 18 §6 "Add"): copies From Claude Code skills into the store through the 11 §4 checks. One refusal never stops the other ids. */
+export const SkillAddFromClaudePayloadSchema = z.strictObject({ ids: z.array(z.string().min(1)).min(1).max(200) });
+export const SkillAddFromClaudeResultSchema = z.strictObject({
+  added: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+  refused: z.array(z.strictObject({ id: z.string(), name: z.string().nullable(), code: z.string() })),
+});
+
 declare module "./map" {
   interface CommandMap {
     "skill.save": { payload: z.input<typeof SkillSavePayloadSchema>; result: z.output<typeof SkillSaveResultSchema> };
@@ -36,6 +51,9 @@ declare module "./map" {
     "skill.delete": { payload: z.input<typeof SkillDeletePayloadSchema>; result: z.output<typeof SkillDeleteResultSchema> };
     "skill.setEnabled": { payload: z.input<typeof SkillSetEnabledPayloadSchema>; result: z.output<typeof SkillSetEnabledResultSchema> };
     "skill.select": { payload: z.input<typeof SkillSelectPayloadSchema>; result: z.output<typeof SkillSelectResultSchema> };
+    "skill.scan": { payload: z.input<typeof SkillScanPayloadSchema>; result: z.output<typeof SkillScanResultSchema> };
+    "skill.setRelevance": { payload: z.input<typeof SkillSetRelevancePayloadSchema>; result: z.output<typeof SkillSetRelevanceResultSchema> };
+    "skill.addFromClaude": { payload: z.input<typeof SkillAddFromClaudePayloadSchema>; result: z.output<typeof SkillAddFromClaudeResultSchema> };
   }
 }
 
@@ -46,4 +64,7 @@ defineCommandSchemas({
   "skill.delete": { payload: SkillDeletePayloadSchema, result: SkillDeleteResultSchema },
   "skill.setEnabled": { payload: SkillSetEnabledPayloadSchema, result: SkillSetEnabledResultSchema },
   "skill.select": { payload: SkillSelectPayloadSchema, result: SkillSelectResultSchema },
+  "skill.scan": { payload: SkillScanPayloadSchema, result: SkillScanResultSchema },
+  "skill.setRelevance": { payload: SkillSetRelevancePayloadSchema, result: SkillSetRelevanceResultSchema },
+  "skill.addFromClaude": { payload: SkillAddFromClaudePayloadSchema, result: SkillAddFromClaudeResultSchema },
 });

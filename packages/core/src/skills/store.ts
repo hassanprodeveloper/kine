@@ -14,6 +14,9 @@ export interface SkillRoots {
 export interface SkillState {
   readonly added: Readonly<Record<string, string>>;
   readonly disabled: readonly string[];
+  /** FB4-T05: provenance of skills added from Claude Code (11 §3). */
+  /** Absent in callers that only read names (runner, selection); treated as `{}`. */
+  readonly imported?: Readonly<Record<string, { readonly from: string; readonly sha256: string }>>;
 }
 export interface SkillRow {
   name: string;
@@ -96,12 +99,18 @@ export async function saveSkill(
 
   const added = { ...state.added };
   let disabled = [...state.disabled];
+  const imported = { ...(state.imported ?? {}) };
   if (renaming) {
     added[p.name] = added[prev] ?? now;
     delete added[prev];
+    const from = state.imported?.[prev];
+    if (from !== undefined) {
+      delete imported[prev];
+      imported[p.name] = from;
+    }
     disabled = disabled.map((n) => (n === prev ? p.name : n));
   } else if (prev === undefined) added[p.name] = now;
-  return { ok: true, name: p.name, warnings: skillWarnings(p.instructions), state: { added, disabled } };
+  return { ok: true, name: p.name, warnings: skillWarnings(p.instructions), state: { added, disabled, imported } };
 }
 
 export async function duplicateSkill(r: SkillRoots, state: SkillState, name: string, now: string): Promise<SkillResult<{ name: string }>> {
@@ -115,7 +124,7 @@ export async function duplicateSkill(r: SkillRoots, state: SkillState, name: str
   const file = join(userPath(r, copy), 'SKILL.md');
   const parsed = parseSkillMd(await readFile(file, 'utf8'));
   if (parsed.ok) await writeFile(file, buildSkillMd({ name: copy, description: parsed.description ?? '', extra: parsed.extra, body: parsed.body }));
-  return { ok: true, name: copy, state: { added: { ...state.added, [copy]: now }, disabled: [...state.disabled] } };
+  return { ok: true, name: copy, state: { added: { ...state.added, [copy]: now }, disabled: [...state.disabled], imported: { ...(state.imported ?? {}) } } };
 }
 
 /** Drops the name from settings; the caller trashes the folder first (`userPath`). */
@@ -128,13 +137,15 @@ export function deleteGuard(r: SkillRoots, name: string): 'built_in' | 'not_foun
 export function stateAfterDelete(state: SkillState, name: string): SkillState {
   const added = { ...state.added };
   delete added[name];
-  return { added, disabled: state.disabled.filter((n) => n !== name) };
+  const imported = { ...(state.imported ?? {}) };
+  delete imported[name];
+  return { added, disabled: state.disabled.filter((n) => n !== name), imported };
 }
 
 export function setEnabled(r: SkillRoots, state: SkillState, name: string, enabled: boolean): SkillResult<{ name: string }> {
   if (!exists(r, name)) return { ok: false, code: 'not_found' };
   const rest = state.disabled.filter((n) => n !== name);
-  return { ok: true, name, state: { added: { ...state.added }, disabled: enabled ? rest : [...rest, name] } };
+  return { ok: true, name, state: { added: { ...state.added }, disabled: enabled ? rest : [...rest, name], imported: { ...(state.imported ?? {}) } } };
 }
 
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -177,5 +188,5 @@ export async function importSkill(r: SkillRoots, state: SkillState, src: string,
   if (exists(r, name)) return { ok: false, code: 'name_taken' };
   await mkdir(skillsDir(r), { recursive: true });
   await cp(src, userPath(r, name), { recursive: true, errorOnExist: true, force: false });
-  return { ok: true, name, state: { added: { ...state.added, [name]: now }, disabled: [...state.disabled] } };
+  return { ok: true, name, state: { added: { ...state.added, [name]: now }, disabled: [...state.disabled], imported: { ...(state.imported ?? {}) } } };
 }

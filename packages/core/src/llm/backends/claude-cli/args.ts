@@ -38,10 +38,10 @@ export function buildArgs({ req, settings, systemFile, resume }: BuildArgsInput)
   if (!settings.inheritUserConfig) args.push('--safe-mode', '--strict-mcp-config');
   if (req.maxTurns !== undefined) args.push('--max-turns', String(req.maxTurns));
   args.push('--append-system-prompt-file', systemFile);
-  // The user's Settings value overrides the per-step default (08 §4 flag table).
-  const model = settings.model || req.model;
+  // Film steps carry the film brain (18 §2) and ignore the settings; otherwise the user's Settings value overrides the step default (08 §4).
+  const model = req.fromFilm === true ? req.model : settings.model || req.model;
   if (model) args.push('--model', model);
-  const effort = settings.effort || req.effort;
+  const effort = req.fromFilm === true ? req.effort : settings.effort || req.effort;
   if (effort) args.push('--effort', effort);
   return args;
 }

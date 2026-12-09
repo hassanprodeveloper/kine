@@ -20,6 +20,8 @@ export interface FilmSettingsViewProps extends NodeViewProps {
   /** "Context: rev 2". */
   context: string;
   lessons: { total: number; proposed: number };
+  /** "Claude Code · Opus · medium · Warm · 3 turns" (DL-134, DL-135); null until the brain is fetched. */
+  brain?: string | null;
   onEditBrief?(): void;
   onPreferences?(): void;
   onStyle?(): void;
@@ -28,6 +30,7 @@ export interface FilmSettingsViewProps extends NodeViewProps {
   onGuide?(): void;
   onFilmContext?(): void;
   onLessons?(): void;
+  onBrain?(): void;
 }
 
 const WIDTH = { '--node-width': '300px' } as CSSProperties;
@@ -48,7 +51,7 @@ function Row({ text, testId, spin, name, onPress }: { text: ReactNode; testId?: 
 }
 
 export function FilmSettingsNodeView(p: FilmSettingsViewProps) {
-  const { brief, preferences, style, credits, review, guide, context, lessons, onEditBrief, onPreferences, onStyle, onCredits, onDirectorReview, onGuide, onFilmContext, onLessons, ...view } = p;
+  const { brief, preferences, style, credits, review, guide, context, lessons, onEditBrief, onPreferences, onStyle, onCredits, onDirectorReview, onGuide, onFilmContext, onLessons, brain, onBrain, ...view } = p;
   return (
     <div style={WIDTH}>
       <NodeFrame {...view} kind="film-settings" ports={{}} icon="settings" title="Film settings">
@@ -61,6 +64,7 @@ export function FilmSettingsNodeView(p: FilmSettingsViewProps) {
           <Row text={guide.label} testId="film-settings-guide-state" spin={guide.writing} name="Guide" onPress={onGuide} />
           <Row text={context} name="Film context" onPress={onFilmContext} />
           <Row text={`Lessons: ${lessons.total}`} name={lessons.proposed > 0 ? `Lessons (${lessons.proposed})` : 'Lessons'} onPress={onLessons} />
+          <Row text={brain ?? '…'} testId="film-settings-brain" name="Brain" onPress={onBrain} />
         </div>
       </NodeFrame>
     </div>

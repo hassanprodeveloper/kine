@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
 import { PromptSwitchesSchema, VideoTypeSchema } from "../preferences";
+import { BrainSettingsSchema } from "../brain";
 import { FilmBriefSchema } from "../film-brief";
 import { defineCommandSchemas } from "./map";
 
@@ -17,6 +18,8 @@ export const ProjectCreatePayloadSchema = z.strictObject({
   preferences: z.record(z.string(), z.unknown()).optional(),
   /** DL-111 (1): the video type; default `custom`. */
   videoType: VideoTypeSchema.optional(),
+  /** DL-134: the film's brain; without it the film keeps the default (`brain_json` '{}'). */
+  brain: BrainSettingsSchema.optional(),
 });
 export const ProjectCreateResultSchema = z.strictObject({
   id: UlidSchema,

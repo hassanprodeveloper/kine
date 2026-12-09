@@ -38,6 +38,7 @@ Report only what you can see in the image. Do not invent problems.`;
 export const step = defineStep<SheetInspectInput, SheetInspectOutput>({
   id: SHEET_INSPECT_STEP_ID,
   scope: "film",
+  session: 'fresh',
   input: InputSchema,
   output: SheetInspectOutputSchema,
   instructions: INSTRUCTIONS,

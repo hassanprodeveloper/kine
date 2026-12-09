@@ -7,6 +7,8 @@ import { messageOf } from '../home/ProjectList';
 import { DestinationShell, PageHead } from '../providers/DestinationShell';
 import { Icon } from '../shell/icons';
 import { Button } from '../ui/kit';
+import { FromClaudeGroup } from './FromClaudeGroup';
+import { useClaudeSkills } from './useClaudeSkills';
 import { DeleteSkillDialog } from './DeleteSkillDialog';
 import { SkillEditor, fieldError, type FieldError, type SkillDraft } from './SkillEditor';
 import { SKILLS_HELP, SkillFilterBar, SkillList, visibleSkills, type SkillFilter, type SkillRowData } from './SkillList';
@@ -35,6 +37,7 @@ export default function SkillsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  const claude = useClaudeSkills(setError, () => void load());
 
   // SK3: one command, the row flips at once and goes back when the engine refuses.
   const toggle = useCallback(async (name: string, enabled: boolean): Promise<void> => {
@@ -165,6 +168,7 @@ export default function SkillsScreen() {
       ) : (
         <SkillList rows={shown} selectedName={selected} onSelect={(n) => choose(n)} onToggle={(n, on) => void toggle(n, on)} />
       )}
+      {filter === 'all' ? <FromClaudeGroup data={claude.data} scanning={claude.scanning} onRefresh={claude.refresh} onSetRelevance={claude.setRelevance} onAdd={claude.add} refused={claude.refused} /> : null}
       {confirmDelete && selected !== null ? <DeleteSkillDialog name={selected} busy={busy} onCancel={() => setConfirmDelete(false)} onConfirm={() => { setConfirmDelete(false); remove(); }} /> : null}
     </DestinationShell>
   );

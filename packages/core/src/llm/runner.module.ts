@@ -1,4 +1,4 @@
-// Engine module for the step runner (Q-1-21): provides `llmRunner`, selects the backend by `settings.llm.default`,
+// Engine module for the step runner (Q-1-21): provides `llmRunner`, resolves the backend per scope (a film's brain for `film` steps, `settings.llm.default` otherwise),
 // cancels in-flight runs when a project closes and sweeps orphaned `running` rows when one opens (08 §6).
 import { defineModule } from '../modules';
 import { createStepRunner, type StepRunner } from './runner';
@@ -20,7 +20,7 @@ export const llmRunnerModule = defineModule({
     const registry = ctx.get('llmRegistry');
     const settings = ctx.get('settings');
     const runner = createStepRunner({
-      backend: () => registry.get(settings.get('llm.default')),
+      backend: (id) => registry.get(id ?? settings.get('llm.default')),
       steps: discoverSteps(),
       concurrency: () => settings.get('llm.concurrency'),
       clock: ctx.host.clock,

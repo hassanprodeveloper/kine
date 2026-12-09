@@ -1,0 +1,39 @@
+{
+  "step": "scene.bible",
+  "prompt": "Write the scene bible for scene two: the props in frame, the light, the weather and what each character wears.",
+  "schema": {
+    "title": "scene.bible",
+    "type": "object",
+    "properties": {
+      "sceneTitle": {
+        "type": "string"
+      },
+      "props": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "light": {
+        "type": "string"
+      },
+      "weather": {
+        "type": "string"
+      },
+      "wardrobe": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "sceneTitle",
+      "props",
+      "light",
+      "weather",
+      "wardrobe"
+    ],
+    "additionalProperties": false
+  }
+}

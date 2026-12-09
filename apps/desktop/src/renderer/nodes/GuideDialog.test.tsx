@@ -6,6 +6,10 @@ const noop = () => undefined;
 const props: GuideDialogBodyProps = { markdown: '## Film\nText', writing: false, editing: false, draft: '', error: null, saving: false, onDraft: noop, onEdit: noop, onCancel: noop, onSave: noop, onClose: noop };
 
 describe('GuideDialogBody', () => {
+  it('FB2-T05: the warm note shows for a warm session and not otherwise', () => {
+    expect(renderToStaticMarkup(<GuideDialogBody {...props} warm />)).toContain('Saving this starts a new brain session at the next step.');
+    expect(renderToStaticMarkup(<GuideDialogBody {...props} warm={false} />)).not.toContain('Saving this starts');
+  });
   it('reads the markdown as preformatted text with Edit enabled', () => {
     const h = renderToStaticMarkup(<GuideDialogBody {...props} />);
     expect(h).toContain('<pre');

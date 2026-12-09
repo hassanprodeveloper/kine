@@ -1,0 +1,8 @@
+# FB0 advisory findings (never fail the slice, never fix rows; DL-128)
+
+FB0 has no UI change, so there are no DESIGN-CHECKS rule findings. These are the non-blocking items.
+
+- **A1 UV-FB-4 status wording (docs).** `docs/spec/18-film-brain.md:188` puts "no list command" under VERIFIED. `RF/` A4 (`docs/research/2026-12-07/film-brain.md:80`) marks "A command to list available models" UNVERIFIED ("MC states none"). The §D row at `:184` records the difference ("no list command: UNVERIFIED in A4"), but the FB0-T01 commit `b614d7ea` says "no status mismatch" and leaves §8 unchanged. No behaviour changes: models are manifest-first either way. Suggested wording for the next docs sync: "no list command (UNVERIFIED, MC states none)".
+- **A2 Wording for the T03 owner-run note.** `DECISIONS.md:29` says the skills source "ships as built" until UV-FB-5 is pasted. `OPEN.md` A-FB0-T02-1 prescribes "FB0-T03: owner has not run it: Claude Code skills source stays off until recorded". Spec 18 §6 Access (`:161`) turns the source off only if a prompt or refusal is actually seen, so the code matches the spec. Only the two plan notes use different words.
+- **A3 Owner-run results still pending.** The `## Results` sections of `docs/spikes/film-brain-warm.md` and `docs/spikes/film-brain-skills.md` are empty, and UV-FB-1, UV-FB-2 (real run) and UV-FB-5 stay UNVERIFIED. `WARM_MODE_ON=false` and `BRAIN_TOKEN_CAP=null` (`packages/core/src/llm/brain/warm-gate.ts:6,9`) match spec 18 §4.7. The plan expects this (A-FB0-T02-1).
+- **A4 Gate ran from the turbo cache.** In `out/gate/FB0/verify.log` lint, typecheck, test and build were cache hits (inputs unchanged since the last full run). The verifier ran the two FB0 spike test files directly and they passed fresh: 6 passed.

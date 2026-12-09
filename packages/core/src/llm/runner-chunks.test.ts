@@ -105,6 +105,8 @@ describe('runChunks', () => {
     expect(got.ok && got.runId).toBeFalsy();
     expect(seen).toEqual([{ title: 'merged', n: 2 }]);
     expect(nodeRow(id).state).toBe('ready');
+    // FB2-T03: chunk runs never join the film session.
+    expect(project.db.sqlite.prepare('SELECT context_mode AS m FROM llm_run').all()).toEqual([{ m: 'fresh' }, { m: 'fresh' }]);
   });
 
   it('resume (failed node) reuses finished chunks; regenerate (ready node) runs every chunk again (I1)', async () => {

@@ -5,6 +5,7 @@ import * as z from 'zod';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { LlmCapabilitiesSchema, type LlmRequest, type LlmResult } from '@kine/schema';
+import { checkCapabilities } from '../../registry';
 import type { LlmBackend, LlmProgress, LlmRunCtx } from '../../backend';
 
 /** What the fake transport does on the next `run`/`continue` calls. */
@@ -35,6 +36,9 @@ export interface ConformanceHarness {
 export const CONFORMANCE_STEP = 'conformance';
 export const conformanceSchema = z.object({ firstLine: z.string() }).meta({ title: CONFORMANCE_STEP });
 export const CONFORMANCE_VALID_OUTPUT = { firstLine: 'kine-spike-notes-first-line-7f3a' };
+
+/** A second step's schema with the same title, so one fixture serves both turns of a resumed session. */
+const otherSchema = { ...(z.toJSONSchema(conformanceSchema, { target: 'draft-7' }) as Record<string, unknown>), description: 'turn two' };
 
 const requestOf = (workingDir: string, over: Partial<LlmRequest> = {}): LlmRequest => ({
   stepId: CONFORMANCE_STEP,
@@ -81,6 +85,23 @@ export function runBackendConformance(name: string, make: () => ConformanceHarne
         expect(LlmCapabilitiesSchema.safeParse(await backend.capabilities()).success).toBe(true);
         expect(backend.id.length).toBeGreaterThan(0);
         expect(backend.settingsSchema).toBeDefined();
+      });
+    });
+
+    it('passes the registration check', async () => {
+      await withHarness(async ({ backend }) => {
+        await expect(checkCapabilities(backend)).resolves.toBeUndefined();
+      });
+    });
+
+    it('replay: each run stands alone (every backend serves the mode warm mode falls back to)', async () => {
+      await withHarness(async (h) => {
+        await h.arm('ok');
+        const first = await h.backend.run(requestOf(h.workingDir, { sessionId: randomUUID() }), ctxOf());
+        expect(valid(first)).toBe(true);
+        await h.arm('ok');
+        const second = await h.backend.run(requestOf(h.workingDir, { sessionId: randomUUID(), outputSchema: otherSchema }), ctxOf());
+        expect(valid(second)).toBe(true);
       });
     });
 
@@ -170,6 +191,25 @@ export function runBackendConformance(name: string, make: () => ConformanceHarne
         ac.abort();
         const e = await rejection(h, h.backend.run(requestOf(h.workingDir), ctxOf(ac.signal)));
         expect(['internal', 'llm_timeout']).toContain(e.code);
+      });
+    });
+
+    it('declares a context mode; a session backend continues a session with another schema, and rejects an unknown one', async () => {
+      await withHarness(async (h) => {
+        const caps = await h.backend.capabilities();
+        expect(['session', 'replay']).toContain(caps.contextMode);
+        if (caps.contextMode !== 'session') return;
+        await h.arm('ok');
+        const sessionId = randomUUID();
+        const first = await h.backend.run(requestOf(h.workingDir, { sessionId }), ctxOf());
+        expect(first.session).toBe(sessionId);
+        await h.arm('ok');
+        const second = await h.backend.run(requestOf(h.workingDir, { resume: sessionId, outputSchema: otherSchema, user: 'Again.' }), ctxOf());
+        expect(valid(second)).toBe(true);
+        expect(second.session).toBe(sessionId);
+        await h.arm('ok');
+        const e = await rejection(h, h.backend.run(requestOf(h.workingDir, { resume: randomUUID() }), ctxOf()));
+        expect(e).toMatchObject({ code: 'llm_failed', providerCode: 'session_missing' });
       });
     });
 

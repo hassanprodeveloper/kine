@@ -200,6 +200,8 @@ Commands:
 - `canvas.arrange`
 - `film.updateBrief`
 - `film.updateGuide`
+- `film.setBrain`
+- `brain.reset`
 - `filmContext.update`
 - `filmContext.update`
 - `style.update`
@@ -234,6 +236,7 @@ Commands:
 Queries:
 
 - `film.context`
+- `brain.state`
 
 ## exports
 
@@ -286,6 +289,9 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `project.exportFolder` | opens an OS dialog, the shell or the file manager; headless has none |
 | `sheet.upload` | opens an OS dialog, the shell or the file manager; headless has none |
 | `skill.import` | opens an OS dialog, the shell or the file manager; headless has none |
+| `skill.scan` | opens an OS dialog, the shell or the file manager; headless has none |
+| `skill.setRelevance` | opens an OS dialog, the shell or the file manager; headless has none |
+| `skill.addFromClaude` | opens an OS dialog, the shell or the file manager; headless has none |
 | `provider.saveKey` | needs a provider key or the real Claude CLI |
 | `provider.testAndSave` | needs a provider key or the real Claude CLI |
 | `provider.testKey` | needs a provider key or the real Claude CLI |

@@ -6,6 +6,7 @@ import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
+import { BrainDialog, brainRowText, type BrainOptions } from './BrainDialog';
 import { FilmContextDialog } from './FilmContextDialog';
 import { PreferencesDialog } from './PreferencesDialog';
 import { StyleDialog, styleLabel } from './StyleDialog';
@@ -56,6 +57,24 @@ export default memo(function FilmSettingsNode({ data, selected }: NodeProps<Film
   const [contextOpen, setContextOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
+  const [brainOpen, setBrainOpen] = useState(false);
+  // The brain (FB1-T03, DL-134): fetched on mount and after Save (A-FB1-T03-2: the store folds no `brain.updated` event yet).
+  const [brainState, setBrainState] = useState<QueryMap['brain.state']['result'] | null>(null);
+  const brain = brainState?.brain ?? null;
+  const [brainOptions, setBrainOptions] = useState<BrainOptions | null>(null);
+  const refetchBrain = (): void => {
+    getKine()
+      .query('brain.state', {}, stream)
+      .then(setBrainState, () => undefined);
+  };
+  // FB2-T05: `brain.updated` lands in the store's `brain[projectId]`; every change of that entry refetches (replaces A-FB1-T03-2's mount/Save-only refetch).
+  const brainEntry = useKine((st) => JSON.stringify(st.entities['brain']?.[projectId ?? ''] ?? null));
+  useEffect(refetchBrain, [projectId, brainEntry]);
+  useEffect(() => {
+    getKine()
+      .query('brain.options', {})
+      .then(setBrainOptions, () => undefined);
+  }, []);
   // The style lock and the profile label (A-U12-4): refetched on mount and after the Style and Preferences dialogs.
   const [prefs, setPrefs] = useState<QueryMap['project.preferences']['result'] | null>(null);
   const refetchPrefs = (): void => {
@@ -146,6 +165,7 @@ export default memo(function FilmSettingsNode({ data, selected }: NodeProps<Film
         guide={{ label: guideLabel, writing }}
         context={context === null ? 'Context: None' : `Context: rev ${context.rev}`}
         lessons={{ total: lessons.length, proposed: proposedCount }}
+        brain={brainState === null || brainOptions === null ? null : brainRowText(brainState.brain, brainOptions, brainState.session)}
         onEditBrief={() => setEditing(true)}
         onPreferences={() => setPrefsOpen(true)}
         onStyle={() => setStyleOpen(true)}
@@ -154,8 +174,12 @@ export default memo(function FilmSettingsNode({ data, selected }: NodeProps<Film
         onGuide={() => setGuideOpen(true)}
         onFilmContext={() => setContextOpen(true)}
         onLessons={() => setLessonsOpen(true)}
+        onBrain={() => setBrainOpen(true)}
       />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={stream} onChanged={() => undefined} onClose={() => setLessonsOpen(false)} /> : null}
+      {brainOpen && brain !== null && brainOptions !== null ? (
+        <BrainDialog mode="film" brain={brain} options={brainOptions} state={brainState ?? undefined} onReset={refetchBrain} onSaved={() => { setBrainOpen(false); refetchBrain(); }} onClose={() => setBrainOpen(false)} />
+      ) : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {contextOpen ? <FilmContextDialog stream={stream} onClose={() => { setContextOpen(false); refetchContext(); }} /> : null}
       {styleOpen ? <StyleDialog onChanged={refetchPrefs} onClose={() => { setStyleOpen(false); refetchPrefs(); }} /> : null}

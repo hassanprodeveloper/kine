@@ -9,6 +9,7 @@ import { Button, Dialog, DialogBody, DialogFooter, GridList, GridListItem, Headi
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { imageUrl } from '../cards/GenerationCard';
+import { useBrainWarm, WarmNote } from './BrainDialog';
 import styles from './StyleDialog.module.css';
 
 export type Prefs = QueryMap['project.preferences']['result'];
@@ -174,6 +175,8 @@ export function ConfirmView({ s, onCancel, onLock }: { s: StyleState; onCancel()
 }
 
 export interface StyleViewProps {
+  /** The film's brain session is warm (FB2-T05). */
+  warm?: boolean;
   s: StyleState;
   projectId: string;
   dispatch(a: Action): void;
@@ -183,7 +186,7 @@ export interface StyleViewProps {
   onClose(): void;
 }
 
-export function StyleView({ s, projectId, dispatch, onSuggest, onLock, onPolicy, onClose }: StyleViewProps) {
+export function StyleView({ s, projectId, dispatch, onSuggest, onLock, onPolicy, onClose, warm }: StyleViewProps) {
   if (s.prefs === null) {
     return (
       <DialogBody>
@@ -245,6 +248,7 @@ export function StyleView({ s, projectId, dispatch, onSuggest, onLock, onPolicy,
             Video prompts
           </Switch>
         </div>
+        {warm === true ? <WarmNote>Saving this starts a new brain session at the next step.</WarmNote> : null}
         <Alert error={s.error} />
       </DialogBody>
       <DialogFooter className={styles.footer}>
@@ -266,6 +270,7 @@ export function StyleDialog({ onClose, onChanged, client }: { onClose(): void; o
   const projectId = useKine((st) => st.ui.projectId) ?? '';
   const stream = `project:${projectId}`;
   const [s, dispatch] = useReducer(reduce, initialState);
+  const warm = useBrainWarm();
   useEffect(() => {
     void loadStyle(kine, stream, dispatch);
   }, [kine, stream]);
@@ -286,7 +291,7 @@ export function StyleDialog({ onClose, onChanged, client }: { onClose(): void; o
     <Modal isOpen isDirty={styleDirty(s)} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog>
         <Heading slot="title">Style</Heading>
-        <StyleView s={s} projectId={projectId} dispatch={dispatch} onSuggest={() => void suggestAxes(kine, s, dispatch)} onLock={() => requestLock(s, dispatch, lock)} onPolicy={(f, on) => void setPolicy(kine, f, on, dispatch)} onClose={onClose} />
+        <StyleView warm={warm} s={s} projectId={projectId} dispatch={dispatch} onSuggest={() => void suggestAxes(kine, s, dispatch)} onLock={() => requestLock(s, dispatch, lock)} onPolicy={(f, on) => void setPolicy(kine, f, on, dispatch)} onClose={onClose} />
       </Dialog>
     </Modal>
   );

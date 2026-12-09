@@ -1,6 +1,6 @@
 // Backend-agnostic step runner (08 "Responsibilities"): `llm_run` rows, capability matching, zod validation with one
 // retry, error -> node state mapping, concurrency, timeouts and run logs. It never spawns a process or calls a vendor
-// API: that is the backend's job (`LlmBackend.run`), selected from the registry by `settings.llm.default`.
+// API: that is the backend's job (`LlmBackend.run`), selected from the registry: a `film` step by its film's brain (`brain_json.backend`), `studio`/`app` by `settings.llm.default`.
 //
 // Contract with backends (1.21b implements `run()` against this):
 //  * `run`/`continue` resolve with an `LlmResult` or reject. The runner validates `output` itself (zod + postValidate).
@@ -21,8 +21,10 @@
 //  * On abort the backend must stop its work and reject (kill the process, 08 §6 "Cancel / quit").
 //  * `requires.files` is not checked against capabilities: a backend with `fileAccess: 'inline-only'` inlines the
 //    attachments itself (08 "Capability matching"); steps always pass project-relative paths.
-import { filmPreamble } from './context/film-context';
+import { LESSONS_HEADING, filmPreamble } from './context/film-context';
 import { lessonsFor, type LessonsForKey } from '../lessons/lessons-for';
+import { readBrain } from './brain/film-brain';
+import { appendTurn } from './brain/journal';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,9 +36,13 @@ import type { EmitInput } from '../events/log';
 import { NodeProcessRunner } from '../host/node-process';
 import type { Clock, ProcessRunner, Timers } from '../host/ports';
 import type { OpenProject, ProjectService } from '../project/service';
-import type { LlmBackend, LlmProgress, LlmRunCtx } from './backend';
+import type { LlmBackend, LlmBackendId, LlmProgress, LlmRunCtx } from './backend';
 import { skillsJson, type ResolvedSkill } from '../skills/resolve';
 import { RunLog, runPidRelPath } from './run-log';
+import { BRAIN_TOKEN_CAP, WARM_MODE_ON, contextModeFor } from './brain/warm-gate';
+import { buildPack } from './brain/pack';
+import { buildTranscript, switchedFrom, transcriptBudget } from './brain/transcript';
+import { createFilmSessions, type PreparedTurn } from './brain/session';
 import { outputJsonSchema, type AnyStep } from './steps/define';
 import type { StepRegistry } from './steps/registry';
 
@@ -114,8 +120,8 @@ export interface StepRunner {
 }
 
 export interface StepRunnerDeps {
-  /** The selected backend (`settings.llm.default`); may throw `llm_not_installed`. */
-  backend(): LlmBackend;
+  /** The backend with this id, or the default (`settings.llm.default`) when `id` is undefined; may throw `llm_not_installed`. */
+  backend(id?: LlmBackendId): LlmBackend;
   steps: StepRegistry;
   clock: Clock;
   timers: Timers;
@@ -123,6 +129,10 @@ export interface StepRunnerDeps {
   concurrency?(): number;
   newRunId?(): string;
   newSessionId?(): string;
+  /** FB-R4: whether warm (`session`) mode is open. Default: `WARM_MODE_ON`. Tests open it. */
+  warmMode?(): boolean;
+  /** Token cap of a warm session (spec 18 §4.7). Default: `BRAIN_TOKEN_CAP`. */
+  tokenCap?(): number | null;
   /** Kills a leftover child of an orphaned run (Q-1-103), after the identity check. Default: `killOrphanPid`. Must tolerate a dead pid. */
   killPid?(pid: number): void;
   /** Runs the posix `ps` identity check (Q-1-108). Default: a `NodeProcessRunner`. */
@@ -270,6 +280,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
   const flights = new Map<string, Set<Flight>>();
   const newRunId = deps.newRunId ?? ulid;
   const newSessionId = deps.newSessionId ?? randomUUID;
+  const sessions = createFilmSessions({ clock: deps.clock, newSessionId });
+  const warmOn = (): boolean => deps.warmMode?.() ?? WARM_MODE_ON;
   let detach: (() => void) | undefined;
 
   const startEvent: Partial<Record<NodeState, NodeEvent>> = {
@@ -321,7 +333,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
 
     let backend: LlmBackend;
     try {
-      backend = deps.backend();
+      backend = deps.backend(step.scope === 'film' ? readBrain(project.db.sqlite).backend : undefined);
     } catch (e) {
       const error = e instanceof KineErrorException ? e.kine : kineError('internal', String(e), { scope: 'llm', at: deps.clock.now() }).kine;
       // Q-1-98 (08 §1): nodes using an unavailable backend pause until the backend is back.
@@ -401,9 +413,17 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       }
     };
     try {
+      // Spec 18 §4.5: a turn of the film session takes the film lock BEFORE the limiter slot; every other mode skips it.
+      let unlock: () => void = () => undefined;
       let release: () => void;
       try {
-        release = await limiter.acquire(flight.controller.signal);
+        if (contextModeFor(step, caps, { chunk: false, warm: warmOn() }) === 'session') unlock = await sessions.lock(ctx.project.id, flight.controller.signal);
+        try {
+          release = await limiter.acquire(flight.controller.signal);
+        } catch (e) {
+          unlock();
+          throw e;
+        }
       } catch {
         const t = classify(kineError('internal', 'aborted').kine, 'abort', deps.clock.now());
         finishNode(t);
@@ -419,6 +439,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         return { ok: false, outcome: 'failed', error };
       } finally {
         release();
+        unlock();
       }
     } finally {
       endFlight();
@@ -455,13 +476,21 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       finishNode(t);
       return { ok: false, outcome: t.outcome, error: t.error };
     };
+    // FB2-T03 (spec 18 §4.3): `replay` until FB0-T02 opens warm mode (FB-R4); checks, chunks, studio and app steps are `fresh`.
+    const contextMode = contextModeFor(step, caps, { chunk: chunk !== undefined, warm: warmOn() });
+    const inSession = contextMode === 'session';
+    const schemaText = `Return only a JSON object that matches this JSON Schema:\n${JSON.stringify(schema, null, 2)}`;
     let system: string = step.instructions;
-    if (caps.structuredOutput !== 'native-schema') {
-      system += `\n\nReturn only a JSON object that matches this JSON Schema:\n${JSON.stringify(schema, null, 2)}`;
-    }
+    if (caps.structuredOutput !== 'native-schema') system += `\n\n${schemaText}`;
     const inputHash = hashInput(input);
     const skills = deps.skills?.(project, req.skillsTargetId ?? req.nodeId, step.id) ?? [];
     const skillsRecord = skillsJson(skills);
+    // FB1-T02 (spec 18 §2): a `film` step runs with the film brain when the brain names this backend.
+    const brain = step.scope === 'film' ? readBrain(project.db.sqlite) : undefined;
+    const fromBrain = brain !== undefined && brain.backend === backend.id ? brain : undefined;
+    const effort = fromBrain === undefined
+      ? (caps.effortLevels?.includes(step.effort) ? step.effort : undefined)
+      : [step.effort, fromBrain.effort].find((e) => caps.effortLevels?.includes(e));
     const base = {
       stepId: step.id,
       system,
@@ -470,8 +499,9 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       workingDir: project.root,
       timeoutMs: step.timeoutMs,
       maxTurns: step.maxTurns,
-      ...(skills.length > 0 ? { skills: skills.map(({ name, body }) => ({ name, body })) } : {}),
-      ...(caps.effortLevels?.includes(step.effort) ? { effort: step.effort } : {}),
+      ...(skills.length > 0 && !inSession ? { skills: skills.map(({ name, body }) => ({ name, body })) } : {}),
+      ...(effort !== undefined ? { effort } : {}),
+      ...(fromBrain !== undefined ? { model: fromBrain.model, fromFilm: true } : {}),
     } satisfies Omit<LlmRequest, 'runId' | 'sessionId' | 'user'>;
 
     const live = (): boolean => !flight.closed;
@@ -480,6 +510,52 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     let user = context.user;
     let continueWith: { session: string; message: string } | undefined;
     let sessionId = newSessionId();
+    // A-FB2-T04a-1: in session mode the system text is only the pack; instructions, schema, skills and lessons ride in the step message.
+    let turn: PreparedTurn | undefined;
+    let resumeNow = false;
+    let pack: ReturnType<typeof buildPack> | undefined;
+    let sessionSummary = '';
+    const stepMessage = (): string =>
+      [
+        `# Step: ${step.id}`,
+        step.instructions,
+        caps.structuredOutput !== 'native-schema' ? schemaText : null,
+        skills.length > 0 ? skills.map((k) => `## Skill: ${k.name}\n\n${k.body.trim()}`).join('\n\n') : null,
+        applied.length > 0 ? `${LESSONS_HEADING}\n\n${applied.map((l) => `- ${l.text}`).join('\n')}` : null,
+        built.user,
+      ]
+        .filter((p): p is string => p !== null && p !== '')
+        .join('\n\n');
+    const startTurn = (): void => {
+      pack ??= buildPack(project);
+      turn = sessions.prepareTurn(project, {
+        backend,
+        model: fromBrain?.model ?? null,
+        effort: effort ?? null,
+        pack,
+        workingDir: project.root,
+        tokenCap: deps.tokenCap?.() ?? BRAIN_TOKEN_CAP,
+      });
+      resumeNow = turn.resume;
+      sessionSummary = turn.summary;
+      sessionId = turn.native;
+      system = pack.text;
+      user = turn.resume || sessionSummary === '' ? stepMessage() : `${sessionSummary}\n\n${stepMessage()}`;
+    };
+    const journaled = step.scope === 'film' && chunk === undefined;
+    if (inSession) startTurn();
+    // FB3-T03 (spec 18 §5): the film's first turn on a `replay` backend after a provider switch records `brain.switch` and carries a bounded transcript.
+    if (journaled && contextMode === 'replay' && caps.contextMode === 'replay') {
+      const from = switchedFrom(project, backend.id);
+      if (from !== undefined) {
+        const at = deps.clock.now();
+        project.tx((tx) => appendTurn(tx, project, { sessionId: null, runId: null, step: 'brain.switch', role: 'user', content: { from, to: backend.id }, now: at }));
+        const transcript = buildTranscript(project, { budgetBytes: transcriptBudget(caps.maxInputTokens, system, user) });
+        if (transcript !== '') user = `${preamble}\n\n${transcript}\n\n${built.user}`.replace(/^\n+/, '');
+      }
+    }
+    // The step's own text for the journal: never the preamble.
+    let turnMessage = built.user;
 
     for (;;) {
       if (flight.controller.signal.aborted) return abortedResult();
@@ -491,8 +567,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       log.writeInputs(system, prompt);
       write(ctx, (tx, emit) => {
         tx.sqlite
-          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, lessons_json, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, lessonsRecord, continueWith?.session ?? sessionId, startedAt, attempt);
+          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, lessons_json, session_id, started_at, attempt, context_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, lessonsRecord, continueWith?.session ?? sessionId, startedAt, attempt, contextMode);
         if (attempt === 1) for (const l of applied) tx.sqlite.prepare('UPDATE lesson SET applied_count = applied_count + 1, last_applied_at = ? WHERE id = ?').run(startedAt, l.id);
         emit([{ type: 'llm.run.updated', entityId: runId, data: { node_id: req.nodeId, step: step.id, backend: backend.id, status: 'running', error: null, started_at: startedAt, finished_at: null } }]);
       });
@@ -528,7 +604,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         result =
           continueWith !== undefined && backend.continue !== undefined
             ? await backend.continue(continueWith.session, continueWith.message, runCtx)
-            : await backend.run({ ...base, runId, sessionId, user: prompt }, runCtx);
+            : await backend.run({ ...base, system, runId, sessionId, user: prompt, ...(inSession && resumeNow ? { resume: sessionId } : {}) }, runCtx);
       } catch (e) {
         try {
           failure = backend.mapError(e);
@@ -547,19 +623,33 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         write(ctx, (tx, emit) => {
           tx.sqlite
             .prepare(
-              'UPDATE llm_run SET status = ?, backend_version = ?, model = ?, session_id = COALESCE(?, session_id), result_rel_path = ?, error_json = ?, cost_estimate_usd = ?, finished_at = ? WHERE id = ?',
+              'UPDATE llm_run SET status = ?, backend_version = ?, model = ?, session_id = COALESCE(?, session_id), result_rel_path = ?, error_json = ?, cost_estimate_usd = ?, finished_at = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_write_tokens = ? WHERE id = ?',
             )
             .run(
               status,
               fields.result?.backendVersion ?? null,
-              fields.result?.model ?? null,
+              fields.result?.model ?? base.model ?? null,
               fields.result?.session ?? null,
               fields.relPath ?? null,
               fields.error === undefined ? null : JSON.stringify(fields.error),
               fields.result?.costEstimateUsd ?? null,
               finishedAt,
+              fields.result?.tokens?.input ?? null,
+              fields.result?.tokens?.output ?? null,
+              fields.result?.tokens?.cacheRead ?? null,
+              fields.result?.tokens?.cacheWrite ?? null,
               runId,
             );
+          if (journaled) {
+            const at = { sessionId: turn?.id ?? null, runId, step: step.id, now: finishedAt };
+            appendTurn(tx, project, { ...at, role: 'user', content: { step: step.id, message: turnMessage } });
+            appendTurn(tx, project, {
+              ...at,
+              role: 'assistant',
+              content: fields.result !== undefined ? { output: fields.result.output, ...(fields.result.cacheLifetimeMs !== undefined ? { cacheLifetimeMs: fields.result.cacheLifetimeMs } : {}) } : { error: fields.error },
+              tokens: fields.result?.tokens,
+            });
+          }
           emit([{ type: 'llm.run.updated', entityId: runId, data: { status, error: fields.error ?? null, finished_at: finishedAt } }]);
         });
       };
@@ -573,6 +663,18 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         console.error(`[kine] llm run ${runId} ended ${t.run} (${cause}): ${JSON.stringify(failure ?? 'no result')}`);
         if (failure !== undefined && cause === 'error') deps.onBackendError?.(failure);
         closeRow(t.run, { error: t.error });
+        if (inSession && turn !== undefined && live()) {
+          const sid = turn.id;
+          // A rejected resume starts one new session for the same step; it is not an attempt (spec 18 §4.4).
+          const missing = resumeNow && failure?.providerCode === 'session_missing' && !flight.controller.signal.aborted;
+          const why = missing ? 'session not found' : cause === 'abort' ? 'stopped' : cause === 'timeout' ? 'timed out' : 'failed';
+          write(ctx, (tx) => sessions.markStale(tx, project, sid, why));
+          if (missing) {
+            continueWith = undefined;
+            startTurn();
+            continue;
+          }
+        }
         finishNode(t);
         return { ok: false, outcome: t.outcome, error: t.error, runId };
       }
@@ -592,6 +694,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         } else if (live()) {
           project.tx((tx) => {
             closeRow('succeeded', { result, ...(relPath !== undefined ? { relPath } : {}) });
+            if (turn !== undefined) sessions.recordTurn(tx, project, turn.id, { tokens: result.tokens, backendVersion: result.backendVersion });
             step.onSuccess?.(tx, parsed.data, { project, now: finishedAt, input });
             setNode(ctx, req.nodeId, 'done', null);
           });
@@ -616,7 +719,16 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       // Retry once (08 §5): `continue` with only the issues when the backend has sessions, else a fresh run with them appended.
       attempt++;
       const message = retryMessage(issues);
-      if (caps.sessions && backend.continue !== undefined && result.session !== undefined) {
+      turnMessage = `${built.user}\n\n${message}`;
+      if (inSession) {
+        // Same film session (08 §5): continue it, or resume it with the issues appended.
+        if (backend.continue !== undefined) continueWith = { session: result.session ?? sessionId, message };
+        else {
+          continueWith = undefined;
+          user = `${user}\n\n${message}`;
+          resumeNow = true;
+        }
+      } else if (caps.sessions && backend.continue !== undefined && result.session !== undefined) {
         continueWith = { session: result.session, message };
       } else {
         continueWith = undefined;

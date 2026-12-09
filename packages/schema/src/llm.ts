@@ -11,8 +11,12 @@ export const LlmCapabilitiesSchema = z.object({
   streaming: z.boolean(),
   effortLevels: z.array(z.string()).optional(),
   models: z.union([z.array(z.string()), z.literal("free-text")]),
+  /** Display name per model id, from the backend's manifest (A-FB1-T01a-1). */
+  modelLabels: z.record(z.string(), z.string()).optional(),
   maxInputTokens: z.number().optional(),
   usage: z.enum(["tokens", "cost-estimate", "none"]),
+  /** How a film's turns share context: one backend session (`session`) or a replay of the journal (`replay`); spec 18 §4. */
+  contextMode: z.enum(["session", "replay"]),
 });
 export type LlmCapabilities = z.infer<typeof LlmCapabilitiesSchema>;
 
@@ -20,12 +24,16 @@ export const LlmRequestSchema = z.object({
   stepId: z.string(),
   runId: z.string(),
   sessionId: z.string(),
+  /** Follow-up turn of the film session: the backend continues session `resume` instead of starting `sessionId`. */
+  resume: z.string().optional(),
   system: z.string(),
   user: z.string(),
   attachments: z.array(z.object({ relPath: z.string(), mime: z.string(), purpose: z.string() })),
   outputSchema: z.record(z.string(), z.unknown()),
   effort: z.string().optional(),
   model: z.string().optional(),
+  /** Model and effort are the film brain's; the backend's app-wide settings do not override them (18 §2). */
+  fromFilm: z.boolean().optional(),
   workingDir: z.string(),
   timeoutMs: z.number(),
   maxTurns: z.number().optional(),
@@ -40,6 +48,17 @@ export const LlmResultSchema = z.object({
   session: z.string().optional(),
   usage: z.record(z.string(), z.unknown()).optional(),
   costEstimateUsd: z.number().optional(),
+  /** Vendor-neutral token counts for the run (spec 18 §4.6); absent when the backend reports none. */
+  tokens: z
+    .object({
+      input: z.number().int().nonnegative(),
+      output: z.number().int().nonnegative(),
+      cacheRead: z.number().int().nonnegative(),
+      cacheWrite: z.number().int().nonnegative(),
+    })
+    .optional(),
+  /** How long the backend keeps its prompt cache warm, in ms; absent when unknown. */
+  cacheLifetimeMs: z.number().optional(),
   backendVersion: z.string(),
   model: z.string().optional(),
 });

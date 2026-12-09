@@ -37,6 +37,7 @@ Never invent what the frame does not show.`;
 export const step = defineStep<TakeEndStateInput, TakeEndStateOutput>({
   id: TAKE_END_STATE_STEP_ID,
   scope: 'film',
+  session: 'fresh',
   input: InputSchema,
   output: TakeEndStateOutputSchema,
   instructions: INSTRUCTIONS,

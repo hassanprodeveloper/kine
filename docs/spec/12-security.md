@@ -109,6 +109,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 |---|---|
 | `app-media://` | asset ID lookup only; resolved path must be inside project root (`path.relative` not starting with `..`, no symlink escape via `fs.realpath`) |
 | Skill zip import | zip-slip, size and file-count caps ([11](11-skills.md#4-skill-manager-settings--skills)) |
+| Claude skill folder scan (DL-137) | read-only, no prompt, an unreadable source is skipped; depth and symlink rules; only `enabledPlugins` is read from `settings.json`; triage sends names and descriptions only ([18](18-film-brain.md) §6) |
 | Project import | open read-only first; validate `project.db` schema version and that every `rel_path` is relative and inside root; reject absolute paths |
 | Media import | copy into project (never reference external paths); probe with ffprobe before accepting |
 | Downloads | only from URLs returned by the provider API for that job; HTTPS required |
@@ -118,7 +119,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 | Destination | What is sent | When |
 |---|---|---|
 | Image/video providers (BytePlus, Kling, MiniMax, OpenAI, Google) | prompts, reference images/videos/audio, settings | each generation / identity registration |
-| Anthropic (through the user's own Claude Code CLI and their account) | script text, film context, shot specs, skills, sheet images and draft frames read by Claude | each LLM step |
+| Anthropic (through the user's own Claude Code CLI and their account) | script text, film context, shot specs, skills, sheet images and draft frames read by Claude, the film's context pack and turn journal (DL-135) | each LLM step |
 | Kine authors | **nothing** — no server, no telemetry, no crash uploads | never |
 
 ## Open items

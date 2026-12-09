@@ -12,6 +12,7 @@ import catalogModule from '../catalog.module';
 import { createEngine, type Engine } from '../engine';
 import type { HostPorts, Timers, Transport } from '../host/ports';
 import { createFakeBackend, type FakeBackend, type FakeStep } from '../llm/backends/fake';
+import { createLlmRegistry } from '../llm/registry';
 import { createStepRunner } from '../llm/runner';
 import { discoverSteps } from '../llm/steps/registry';
 import { scriptApprovedModule } from '../llm/triggers/script-approved.module';
@@ -89,6 +90,9 @@ export async function createWalkRig(): Promise<WalkRig> {
       const runner = createStepRunner({ backend: () => backend, steps: discoverSteps(), clock: ctx.host.clock, timers: ctx.host.timers });
       runner.attach(ctx.get('projects'));
       ctx.provide('llmRunner', runner);
+      const registry = createLlmRegistry('fake');
+      registry.register(backend);
+      ctx.provide('llmRegistry', registry);
     },
   });
   const engine: Engine = await createEngine({

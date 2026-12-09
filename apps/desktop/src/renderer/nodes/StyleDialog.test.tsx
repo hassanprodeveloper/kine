@@ -21,6 +21,14 @@ const noop = () => undefined;
 const view = (s: StyleState) => <StyleView s={s} projectId="p" dispatch={noop} onSuggest={noop} onLock={noop} onPolicy={noop} onClose={noop} />;
 
 describe('Style dialog', () => {
+  it('FB2-T05: the warm note shows for a warm session and not otherwise', async () => {
+    const { kine } = stub(false);
+    const d = drive();
+    await loadStyle(kine, 'project:p', d.dispatch);
+    const v = (warm: boolean) => html(<StyleView warm={warm} s={d.get()} projectId="p" dispatch={noop} onSuggest={noop} onLock={noop} onPolicy={noop} onClose={noop} />);
+    expect(v(true)).toContain('Saving this starts a new brain session at the next step.');
+    expect(v(false)).not.toContain('Saving this starts');
+  });
   it('renders candidates as app-media images and marks the locked one', async () => {
     const { kine } = stub(true);
     const d = drive();
