@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 // DL-96: Import film is hidden from the UI (command kept); Locate… is offered only on a missing film.
-type Sent = { type: string; payload: unknown }[];
 
 test('DL96 Import film is hidden; a film that is present has no Locate…', async ({ page }) => {
   await page.goto('/?fixture=home-a-history&source=live');
