@@ -4,6 +4,7 @@ export * from "./node";
 export * from "./script";
 export * from "./scene";
 export * from "./sequence";
+export * from "./editor";
 export * from "./shot";
 export * from "./card";
 export * from "./take";

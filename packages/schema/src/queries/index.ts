@@ -31,6 +31,7 @@ export * from "./shot";
 export * from "./export";
 export * from "./review";
 export * from "./credits";
+export * from "./editor";
 export * from "./director-last-review";
 export * from "./treatment";
 export * from "./history";

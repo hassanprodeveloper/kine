@@ -26,6 +26,7 @@ export * from "./history";
 export * from "./export";
 export * from "./idea";
 export * from "./credits";
+export * from "./editor";
 export * from "./director";
 export * from "./treatment";
 export * from "./sequence";
