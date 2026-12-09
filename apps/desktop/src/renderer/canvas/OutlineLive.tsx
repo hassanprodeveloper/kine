@@ -85,5 +85,14 @@ export function OutlineLive() {
     if (scene) return scene.id;
     return outline.rows.find((r) => outline.target[r.id] === selection.id && r.depth !== 2)?.id ?? null;
   }, [outline, selection]);
-  return <OutlineTree rows={outline.rows} selectedId={selectedRow} onSelect={(id) => { const t = outline.target[id]; if (t === undefined) return; if (isEditorRow(entities, id)) setView('editor'); else focusNode(t); }} />;
+  const actionIds = useMemo(() => new Set(outline.rows.filter((r) => isEditorRow(entities, r.id)).map((r) => r.id)), [outline, entities]);
+  return (
+    <OutlineTree
+      rows={outline.rows}
+      selectedId={selectedRow}
+      actionIds={actionIds}
+      onAction={() => setView('editor')}
+      onSelect={(id) => { const t = outline.target[id]; if (t !== undefined) focusNode(t); }}
+    />
+  );
 }

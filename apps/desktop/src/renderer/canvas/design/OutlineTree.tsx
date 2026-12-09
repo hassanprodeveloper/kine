@@ -1,7 +1,7 @@
 // The canvas outline, k-tree (OutlineTree.md; markup from reference/canvas-app-view.html).
 // Pipeline stages, then scenes, then shots, indented 16px per level, a state dot at the right.
 // Kit Tree (single selection, type-ahead). Selecting a row asks the canvas to pan to that node (C8).
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Key, Selection } from 'react-aria-components';
 import { Tree, TreeItem, TreeItemContent } from '../../ui/kit';
 import { Icon, type IconKey } from '../../shell/icons';
@@ -31,6 +31,9 @@ export interface OutlineTreeProps {
   selectedId: string | null;
   /** Select the row and pan the canvas to its node. */
   onSelect(id: string): void;
+  /** Rows in `actionIds` act only on an explicit action (a click, Enter or Space), never when focus alone moves selection onto them. */
+  actionIds?: ReadonlySet<string>;
+  onAction?(id: string): void;
 }
 
 interface OutlineNode {
@@ -79,7 +82,8 @@ function renderNode(n: OutlineNode) {
   );
 }
 
-export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
+export function OutlineTree({ rows, selectedId, onSelect, actionIds, onAction }: OutlineTreeProps) {
+  const pointer = useRef(false);
   const nodes = useMemo(() => nest(rows), [rows]);
   // Every parent starts expanded, including parents that appear later; only the user's collapses are remembered.
   const [collapsed, setCollapsed] = useState<ReadonlySet<Key>>(new Set());
@@ -87,9 +91,17 @@ export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
   const onSelection = (keys: Selection): void => {
     if (keys === 'all') return;
     const id = [...keys][0];
-    if (id !== undefined && String(id) !== selectedId) onSelect(String(id));
+    if (id === undefined) return;
+    if (actionIds?.has(String(id))) {
+      if (pointer.current) onAction?.(String(id)); // a click is explicit; an arrow or Tab onto the row is not
+      return;
+    }
+    if (String(id) !== selectedId) onSelect(String(id));
   };
+  const act = (id: string): void => (actionIds?.has(id) ? onAction?.(id) : onSelect(id));
   return (
+    // display:contents: the wrapper only learns whether the last input was a pointer or a key; it draws nothing.
+    <div style={{ display: 'contents' }} onPointerDownCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }}>
     <Tree
       aria-label="Outline"
       className={styles['outline']}
@@ -98,11 +110,12 @@ export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
       selectionBehavior="replace"
       selectedKeys={selectedId === null ? [] : [selectedId]}
       onSelectionChange={onSelection}
-      onAction={(id) => onSelect(String(id))}
+      onAction={(id) => act(String(id))}
       expandedKeys={expanded}
       onExpandedChange={(keys) => setCollapsed(new Set(parentIds(nodes).filter((id) => !keys.has(id))))}
     >
       {nodes.map(renderNode)}
     </Tree>
+    </div>
   );
 }
