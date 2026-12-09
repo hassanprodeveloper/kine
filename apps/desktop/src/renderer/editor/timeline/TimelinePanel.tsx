@@ -1,10 +1,179 @@
-// Timeline slot (E1-T02b); E1-T03 fills it.
-import { Text } from '../../ui/kit';
+// Timeline panel (E1-T03, DL-134 (2), (4)): the assembled film, read-only. Ruler with timecodes and scene flags, the main track with
+// clip blocks, the playhead, zoom (slider, Fit, keys) and horizontal scroll. Editing is E3. Logic ported in this folder; parts are kit and tokens.
+import { Maximize2 } from 'lucide-react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useStore } from 'zustand';
+import { kineStore } from '../../store';
+import { IconButton, Slider, Text } from '../../ui/kit';
 import { useEditor } from '../store/context';
-import { clipCount } from '../store/selectors';
-import styles from '../EditorScreen.module.css';
+import { clipCount, projectDuration, sceneOf } from '../store/selectors';
+import styles from './Timeline.module.css';
+import { TimelineClip } from './TimelineClip';
+import { TimelinePlayhead } from './TimelinePlayhead';
+import { TimelineRuler } from './TimelineRuler';
+import { clampZoom, fitZoom, sliderToZoom, timeToX, zoomIn, zoomOut, zoomToSlider } from './geometry';
+import { FIT_GUTTER_PX, LABELS_COLUMN_WIDTH_PX } from './layout';
+import { scrollToShowPlayhead } from './playhead-controller';
+import { SeekController } from './seek-controller';
+import { scrollAfterZoom, wheelZoomFactor } from './zoom-controller';
+
+const OVERSCAN_PX = 240;
 
 export default function TimelinePanel() {
-  const n = useEditor((s) => clipCount(s.project));
-  return <Text className={styles.quiet}>{n === 0 ? "The timeline fills with the film's clips" : `${n} ${n === 1 ? 'clip' : 'clips'}`}</Text>;
+  const project = useEditor((s) => s.project);
+  const fps = useEditor((s) => s.fps);
+  const currentTime = useEditor((s) => s.currentTime);
+  const selectedId = useEditor((s) => s.selectedId);
+  const select = useEditor((s) => s.select);
+  const seek = useEditor((s) => s.seek);
+  const projectId = useStore(kineStore, (s) => s.ui.projectId) ?? '';
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const [userZoom, setUserZoom] = useState<number | null>(null);
+  const pendingScroll = useRef<number | null>(null);
+
+  const n = clipCount(project);
+  const duration = projectDuration(project);
+  const fit = fitZoom(duration, viewport - LABELS_COLUMN_WIDTH_PX - FIT_GUTTER_PX);
+  const zoom = userZoom === null ? fit : clampZoom(userZoom, fit);
+  const laneWidth = Math.ceil(timeToX(duration, zoom)) + FIT_GUTTER_PX;
+  const laneViewport = Math.max(0, viewport - LABELS_COLUMN_WIDTH_PX);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el === null) return;
+    const measure = () => setViewport(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [n > 0]);
+
+  // Apply the scroll chosen with a zoom change once the wider content is laid out.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el !== null && pendingScroll.current !== null) {
+      el.scrollLeft = pendingScroll.current;
+      pendingScroll.current = null;
+      setScrollLeft(el.scrollLeft);
+    }
+  }, [zoom]);
+
+  const applyZoom = useCallback(
+    (next: number) => {
+      const z = clampZoom(next, fit);
+      const el = scrollRef.current;
+      const nextLane = Math.ceil(timeToX(duration, z)) + FIT_GUTTER_PX;
+      const anchored = scrollAfterZoom({ previousZoom: zoom, zoom: z, minZoom: fit, scrollLeft: el?.scrollLeft ?? 0, playhead: currentTime, viewportWidth: laneViewport, contentWidth: nextLane });
+      pendingScroll.current = scrollToShowPlayhead({ playhead: currentTime, zoom: z, scrollLeft: anchored, viewportWidth: laneViewport, contentWidth: nextLane });
+      setUserZoom(z <= fit ? null : z);
+    },
+    [fit, zoom, duration, currentTime, laneViewport]
+  );
+
+  const live = useRef({ zoom, fps, duration });
+  live.current = { zoom, fps, duration };
+  const seekController = useMemo(
+    () =>
+      new SeekController({
+        getZoom: () => live.current.zoom,
+        getFps: () => live.current.fps,
+        getDuration: () => live.current.duration,
+        clientToContentX: (clientX) => {
+          const el = scrollRef.current;
+          if (el === null) return 0;
+          return clientX - (el.getBoundingClientRect().left + el.clientLeft + LABELS_COLUMN_WIDTH_PX) + el.scrollLeft;
+        },
+        seek: (t) => useEditorSeekRef.current(t),
+      }),
+    []
+  );
+  const useEditorSeekRef = useRef(seek);
+  useEditorSeekRef.current = seek;
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '=' || e.key === '+') applyZoom(zoomIn(zoom, fit));
+    else if (e.key === '-') applyZoom(zoomOut(zoom, fit));
+    else if (e.key === '0') applyZoom(fit);
+    else return;
+    e.preventDefault();
+  };
+
+  const tracks = [project.tracks.main, ...project.tracks.overlay, ...project.tracks.audio].filter((t) => t.elements.length > 0);
+  const markers = project.markers;
+  const sceneLabel = (id: string): string | null => {
+    const scene = sceneOf(project, id);
+    return markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? null;
+  };
+  const sceneMarkers = markers.filter((m) => m.sceneId !== null).sort((a, b) => a.time - b.time);
+
+  if (n === 0) return <Text className={styles.empty}>The timeline fills with the film&apos;s clips</Text>;
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.header}>
+        <Slider
+          className={`react-aria-Slider ${styles.zoom}`}
+          label="Zoom"
+          minValue={0}
+          maxValue={1}
+          step={0.05}
+          value={zoomToSlider(zoom, fit)}
+          onChange={(v) => applyZoom(sliderToZoom(v, fit))}
+          formatOptions={{ style: 'percent', maximumFractionDigits: 0 }}
+        />
+        <IconButton icon={Maximize2} aria-label="Fit" onPress={() => applyZoom(fit)} />
+        <Text className={styles.count}>{`${n} ${n === 1 ? 'clip' : 'clips'}`}</Text>
+      </div>
+      <div
+        ref={scrollRef}
+        role="group"
+        aria-label="Timeline tracks"
+        tabIndex={0}
+        className={styles.scroll}
+        onKeyDown={onKeyDown}
+        onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+        onWheel={(e) => {
+          if ((e.ctrlKey || e.metaKey) && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) applyZoom(zoom * wheelZoomFactor(e.deltaY, e.deltaMode));
+        }}
+      >
+        <div className={styles.content} style={{ width: LABELS_COLUMN_WIDTH_PX + laneWidth }}>
+          <div className={styles.row}>
+            <div className={styles.head} />
+            <TimelineRuler zoom={zoom} fps={fps} duration={duration} markers={sceneMarkers} from={scrollLeft - OVERSCAN_PX} to={scrollLeft + laneViewport + OVERSCAN_PX} seek={seekController} width={laneWidth} />
+          </div>
+          <div className={styles.row}>
+            <div className={styles.head} />
+            <div className={`${styles.lane} ${styles.scenes}`} style={{ width: laneWidth }}>
+              {sceneMarkers.map((m, i) => {
+                const end = sceneMarkers[i + 1]?.time ?? duration;
+                return (
+                  <Text key={m.id} className={styles.scene} style={{ left: timeToX(m.time, zoom), width: Math.max(0, timeToX(end - m.time, zoom)) }}>
+                    {m.label}
+                  </Text>
+                );
+              })}
+            </div>
+          </div>
+          {tracks.map((t) => (
+            <div key={t.id} className={styles.row}>
+              <div className={styles.head}>
+                <Text>{t === project.tracks.main ? 'Main' : t.name}</Text>
+              </div>
+              <div className={`${styles.lane} ${styles.track}`} style={{ width: laneWidth }}>
+                {t.elements.map((el) => (
+                  <TimelineClip key={el.id} element={el} projectId={projectId} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedId === el.id} onSelect={select} />
+                ))}
+              </div>
+            </div>
+          ))}
+          <TimelinePlayhead time={currentTime} zoom={zoom} offset={LABELS_COLUMN_WIDTH_PX} />
+        </div>
+      </div>
+    </div>
+  );
 }

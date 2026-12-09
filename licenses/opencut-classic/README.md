@@ -9,6 +9,12 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | Upstream path | Kine path | Card | Changes |
 |---|---|---|---|
 | `wasm/media-time.ts` | `packages/schema/src/editor-time.ts` | E1-T02a | rewritten in TS (no wasm): tick rounding, frame snap, floor and timecode; reduced to the integer helpers Kine needs; fps rate objects replaced by `24\|25\|30`. `fps/utils.ts` was read, nothing copied |
+| `timeline/components/layout.ts, track-layout.ts` | `apps/desktop/src/renderer/editor/timeline/layout.ts` | E1-T03 | video track height, gap, labels column and ruler height kept; px snapped to the 4 px scale (65→64, 6→4, 22→24); other track types dropped until E3/E5 |
+| `timeline/components/theme.ts` | `apps/desktop/src/renderer/editor/timeline/theme.ts` | E1-T03 | Tailwind classes and hex colours replaced by token names (map in the file header) |
+| `timeline/defaults.ts` | `apps/desktop/src/renderer/editor/timeline/defaults.ts` | E1-T03 | only the timeline view state; text element defaults dropped (E6) |
+| `timeline/controllers/zoom-controller.ts` | `apps/desktop/src/renderer/editor/timeline/zoom-controller.ts` | E1-T03 | class reduced to pure `scrollAfterZoom` and `wheelZoomFactor`; DOM and view-state saving dropped |
+| `timeline/controllers/seek-controller.ts, playhead-controller.ts` | `apps/desktop/src/renderer/editor/timeline/seek-controller.ts, timeline/playhead-controller.ts` | E1-T03 | scrub session over a content-x callback (down, move, up) and the keep-playhead-visible scroll; snapping and the playhead-handle drag left for E3 |
+| `timeline/scale.ts, zoom-utils.ts, ruler-utils.ts, pixel-utils.ts` | `apps/desktop/src/renderer/editor/timeline/geometry.ts` | E1-T03 | constants and formulas (50 px/s, zoom 0.1–100, ×1.7, label 120 px, tick 18 px, exponential slider) rewritten over integer ticks and `EditorFps`; listed here because `geometry.ts` carries them (not in the card's file list, read for the constants only) |
 
 ## Paths per slice
 

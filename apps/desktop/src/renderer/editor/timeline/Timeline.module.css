@@ -1,0 +1,221 @@
+/* DL-134 (2): the read-only timeline. Rebuilt from upstream timeline-{ruler,tick,playhead,track,element} on kit parts and tokens; every gap is a --spacing token. */
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--spacing-2);
+  min-height: 0;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.zoom.zoom {
+  width: calc(var(--spacing-10) * 5);
+  max-width: 100%;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--surface-inset);
+  border: 1px solid var(--border); /* kine-allow: hairline */
+  border-radius: var(--radius-sm);
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 100%;
+  padding-bottom: var(--spacing-1);
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+}
+
+.head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--spacing-1) * 28);
+  padding: 0 var(--spacing-3);
+  background: var(--surface-inset);
+  border-right: 1px solid var(--border); /* kine-allow: hairline */
+  color: var(--text-secondary);
+  font-size: var(--kit-font-size-sm);
+}
+
+.lane {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+.ruler {
+  height: var(--spacing-6);
+  border-bottom: 1px solid var(--border); /* kine-allow: hairline */
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: var(--spacing-1);
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+.tick[data-major] {
+  height: var(--spacing-2);
+  background: var(--border-control);
+}
+
+.tickLabel {
+  position: absolute;
+  top: 0;
+  padding-left: var(--spacing-1);
+  color: var(--text-secondary);
+  font-size: var(--kit-font-size-sm);
+  line-height: var(--spacing-4);
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.flag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--brand-mark);
+  pointer-events: none;
+}
+
+.scenes {
+  height: var(--spacing-5);
+}
+
+.scene {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 var(--spacing-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: var(--kit-font-size-sm);
+  line-height: var(--spacing-5);
+}
+
+.track {
+  height: var(--space-16);
+}
+
+.clip {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong); /* kine-allow: hairline */
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  user-select: none;
+}
+
+.clip:hover {
+  border-color: var(--border-control);
+}
+
+.clip[aria-pressed='true'] {
+  border-color: var(--brand);
+  outline: 1px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.clip[aria-pressed="true"]:focus-visible,
+.clip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.clipName {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--spacing-5);
+  padding: 0 var(--spacing-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--surface-card);
+  color: var(--text);
+  font-size: var(--kit-font-size-sm);
+  line-height: var(--spacing-5);
+}
+
+.clip[aria-pressed='true'] .clipName {
+  background: var(--brand-subtle);
+}
+
+.strip {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-inset);
+  pointer-events: none;
+}
+
+.frame {
+  flex: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 1px;
+  background: var(--brand-mark);
+  pointer-events: none;
+}
+
+.empty {
+  color: var(--text-secondary);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: var(--kit-font-size-sm);
+}
