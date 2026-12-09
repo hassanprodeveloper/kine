@@ -101,7 +101,12 @@ export function OutlineTree({ rows, selectedId, onSelect, actionIds, onAction }:
   const act = (id: string): void => (actionIds?.has(id) ? onAction?.(id) : onSelect(id));
   return (
     // display:contents: the wrapper only learns whether the last input was a pointer or a key; it draws nothing.
-    <div style={{ display: 'contents' }} onPointerDownCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }}>
+    <div style={{ display: 'contents' }} onPointerDownCapture={() => { pointer.current = true; }} onKeyDownCapture={(e) => {
+      pointer.current = false;
+      // Space selects in replace mode and never reaches the tree's onAction; on an action row it is an explicit action.
+      const id = (e.target as HTMLElement).closest('[data-outline]')?.getAttribute('data-outline');
+      if (e.key === ' ' && id != null && actionIds?.has(id)) onAction?.(id);
+    }}>
     <Tree
       aria-label="Outline"
       className={styles['outline']}

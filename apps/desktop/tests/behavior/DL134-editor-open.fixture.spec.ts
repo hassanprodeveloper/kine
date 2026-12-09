@@ -48,3 +48,18 @@ test('Outline: ArrowDown onto Video editor keeps the canvas; Enter opens the edi
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Video editor' })).toBeVisible();
 });
+
+test('Outline: Space on Video editor opens the editor', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  await expect(page.getByTestId('editor-node')).toBeVisible({ timeout: 15_000 });
+  const rows = page.getByRole('treegrid', { name: 'Outline' }).getByRole('row');
+  const last = rows.getByText('Video editor', { exact: true }).locator('xpath=ancestor::*[@role="row"]');
+  await rows.first().focus();
+  for (let i = 0; i < 40; i++) {
+    if (await last.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(page.getByRole('region', { name: 'Video editor' })).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('region', { name: 'Video editor' })).toBeVisible();
+});
