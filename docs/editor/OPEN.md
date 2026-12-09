@@ -12,7 +12,7 @@
 
 | ID | Assumption | Source |
 |---|---|---|
-| A-E0-1 | Upstream commit to port from is pinned in E0-T01 (latest `opencut-classic` main at that time) and recorded here. | design doc |
+| A-E0-1 | Upstream commit to port from is pinned in E0-T01 (latest `opencut-classic` main at that time) and recorded here. | `cf5e79e919144200294fb9fed22a222592a0aeea`, 2026-05-17T18:07:21+02:00, `licenses/opencut-classic/README.md` |
 | A-E1-1 | The editor project is stored by the engine as one JSON document per film plus a schema version; migrations are written from version 1. | design doc |
 | A-E0-2 | E0-T01 gets the upstream by `git clone https://github.com/opencut-app/opencut-classic out/upstream/opencut-classic` (a source checkout into gitignored `out/`, like a package install, not a web lookup) and pins `HEAD`. If the clone fails the card stops BLOCKED and the parent supplies a checkout. | E0 cut; README § Resources ("the parent points at the pinned checkout") |
 | A-E0-3 | `THIRD_PARTY` for copied OpenCut code = `licenses/opencut-classic/LICENSE` (verbatim upstream MIT text) + `licenses/opencut-classic/README.md` (SHA, paths per slice, per-file copy log every porting card appends to) + one line in the `notices.mjs` head. `licenses/THIRD_PARTY_NOTICES.txt` is generated and covers npm packages only. | E0 cut; precedent `R/ui/kit/LICENSE`, spec 15 §8 |

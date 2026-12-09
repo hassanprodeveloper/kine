@@ -69,7 +69,7 @@ export function collect(root) {
 }
 
 export function render(packages) {
-  const head = 'Kine is released under the MIT licence (see LICENSE). It includes the third-party software below.\nFFmpeg is covered separately in licenses/ffmpeg/.\n';
+  const head = 'Kine is released under the MIT licence (see LICENSE). It includes the third-party software below.\nFFmpeg is covered separately in licenses/ffmpeg/.\nCode ported from OpenCut (opencut-classic, MIT) is covered in licenses/opencut-classic/.\n';
   const body = packages
     .map((p) => `${'='.repeat(72)}\n${p.name}@${p.version}\nLicense: ${p.license}${p.homepage ? `\n${p.homepage}` : ''}\n\n${p.text || '(no licence file in the package; see its homepage)'}\n`)
     .join('\n');

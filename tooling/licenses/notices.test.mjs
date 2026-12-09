@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isDisallowed } from './notices.mjs';
+import { isDisallowed, render } from './notices.mjs';
 
 const script = fileURLToPath(new URL('./notices.mjs', import.meta.url));
 
@@ -53,4 +53,8 @@ test('writes the notices file with every package', () => {
   const text = readFileSync(out, 'utf8');
   assert.match(text, /alpha@1\.0\.0\nLicense: MIT/);
   assert.match(text, /beta licence text/);
+});
+
+test('the notices head names the OpenCut port', () => {
+  assert.match(render([]), /\nCode ported from OpenCut \(opencut-classic, MIT\) is covered in licenses\/opencut-classic\/\.\n/);
 });

@@ -1,0 +1,75 @@
+# opencut-classic (ported code)
+
+- Upstream: https://github.com/opencut-app/opencut-classic
+- Pinned commit: `cf5e79e919144200294fb9fed22a222592a0aeea` (2026-05-17T18:07:21+02:00)
+- Licence: MIT (see `LICENSE`, a byte-for-byte copy of the upstream root file at that commit)
+
+Rule: copied files keep their MIT header; each card appends its copied files to the table below.
+
+| Upstream path | Kine path | Card | Changes |
+|---|---|---|---|
+
+## Paths per slice
+
+All paths are under `apps/web/src/` at the pinned commit. Paths only; nothing is copied by the card that wrote this list.
+
+### E1 Assemble and play
+- `timeline/components/layout.ts`, `track-layout.ts`, `theme.ts`: track and clip geometry
+- `timeline/components/timeline-ruler.tsx`, `timeline-tick.tsx`, `timeline-playhead.tsx`: ruler and playhead (read-only render)
+- `timeline/components/timeline-track.tsx`, `timeline-element.tsx`: track rows and clip blocks
+- `timeline/controllers/seek-controller.ts`, `playhead-controller.ts`, `zoom-controller.ts`: scrub and zoom
+- `timeline/hooks/use-timeline-seek.ts`, `use-timeline-playhead.ts`, `use-timeline-zoom.ts`, `use-scroll-sync.ts`: hooks over those controllers
+- `timeline/defaults.ts`, `element-utils.ts`, `creation.ts`: element and track defaults
+- `core/managers/playback-manager.ts`, `audio-manager.ts`, `timeline-manager.ts`, `renderer-manager.ts`: play clock, audio clock, scene feed
+- `services/renderer/canvas-renderer.ts`, `scene-builder.ts`, `resolve.ts`, `nodes/{base,root,visual,video,image}-node.ts`: preview frame render
+- `media/mediabunny.ts`, `media/audio.ts`, `media/types.ts`, `media/thumbnail.ts`: decode via mediabunny
+- `wasm/media-time.ts`, `fps/utils.ts`: tick and frame-rate maths
+- `preview/components/preview-viewport.tsx`, `preview/zoom.ts`: preview viewport
+
+### E2 Live sync
+- none: reconciler, placeholders and edit protection are Kine-specific (no upstream counterpart)
+
+### E3 Core editing
+- `commands/timeline/element/{split,move,delete,duplicate,update,insert}-elements.ts`: edit commands
+- `commands/timeline/track/*`: add, remove, mute, hide tracks
+- `commands/timeline/tracks-snapshot.ts`, `core/managers/commands.ts`: undo/redo
+- `timeline/snapping/*`, `timeline/group-move/*`, `timeline/group-resize/*`: snapping, multi-move, trim
+- `timeline/placement/*`: overlap and track placement
+- `ripple/*`: ripple edits
+- `selection/{state,scope,editor-selection,hit-testing}.ts`, `core/managers/selection-manager.ts`: selection
+- `timeline/controllers/{element-interaction,drag-drop,resize}-controller.ts`: pointer interaction
+- `timeline/bookmarks/*`: markers
+- `commands/timeline/clipboard/*`, `clipboard/*`, `core/managers/clipboard-manager.ts`: copy and paste
+
+### E4 Export
+- `export/{index,defaults,mime-types}.ts`: export options and mime types
+- `services/renderer/scene-exporter.ts`: render-path frame loop
+- `services/renderer/canvas-renderer.ts`, `canvas-utils.ts`: frame render for encode
+- `media/audio-mastering.ts`, `media/mediabunny.ts`: audio mix and muxing
+- `components/editor/export-button.tsx`: export flow reference only (UI uses `K/`)
+
+### E5 Audio
+- `timeline/{audio-constants,audio-display,audio-state}.ts`, `timeline/audio-separation/index.ts`: audio track state
+- `timeline/components/audio-waveform.tsx`, `audio-volume-line.tsx`, `media/waveform-summary.ts`: waveform and volume line
+- `retime/*`: speed and audio stretch
+- `commands/timeline/element/toggle-source-audio-separation.ts`: split audio from video
+- `core/managers/audio-manager.ts`: mixing
+
+### E6 Overlays
+- `services/renderer/nodes/{text,image,sticker,graphic}-node.ts`: overlay render nodes
+- `preview/components/{transform-handles,overlay-layer,text-edit-overlay,snap-guides}.tsx`: on-canvas handles
+- `preview/controllers/*`, `preview/{element-bounds,hit-test,preview-coords,preview-snap}.ts`: transform interaction
+- `text/*`, `stickers/*`, `graphics/*`: overlay content models
+
+### E7 Effects
+- `effects/*`: effect definitions
+- `commands/timeline/element/effects/*`: effect commands
+- `commands/timeline/element/masks/*`, `masks/*`, `services/renderer/mask-feather.ts`: masks
+- `commands/timeline/element/keyframes/*`, `animation/*`, `rendering/animation-values.ts`: keyframes
+- `timeline/components/graph-editor/*`: easing curve editor
+- `services/renderer/nodes/{effect-layer,blur-background}-node.ts`, `effect-preview.ts`: effect render
+- `services/renderer/compositor/*`, `gpu-renderer.ts`, `wasm/index.ts`: opencut-wasm compositor
+
+### E8 Captions
+- `transcription/*`: transcription models, languages, caption building
+- `subtitles/*`: caption import and layout
