@@ -1,0 +1,6 @@
+# Editor decisions (append-only)
+
+- 2026-12-09 Owner: build the editor by porting OpenCut's editing core (approach 1); full OpenCut feature set, staged E1–E8 (DL-134).
+- 2026-12-09 Owner: use mediabunny if it can be done without issue; used unmodified, MPL-2.0 notice kept. `tooling/licenses` blocks only GPL/AGPL.
+- 2026-12-09 Owner: use the OpenCut sound library if it is permitted. Parent finding: it is a Freesound API proxy, so Kine calls Freesound itself (vault key, CC0 and CC-BY only, attribution stored); OpenCut's server route is not used.
+- 2026-12-09 Owner: while generation is running the timeline fills and updates itself. Parent ruling in the design: a clip the user has hand-edited is never moved, replaced or deleted by sync.
