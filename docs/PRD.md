@@ -226,7 +226,7 @@ Every image or video generation, whether a sheet variant, keyframe or shot take,
 
 ## Video editor
 
-Planned for v1.1–1.2: after the V1 workflow is finished, and before V2. The last stage will be a built-in, multi-track editor, built on OpenCut rather than written from scratch. It opens with the film already assembled (every scene in script order, each scene's selected takes in shot order), so the user starts from a rough cut, not an empty timeline.
+In build (DL-134, plan `docs/editor/`). The last stage is a built-in, multi-track editor with the full OpenCut feature set, built by porting OpenCut's editing core rather than written from scratch. It opens with the film already assembled (every scene in script order, each scene's selected takes in shot order), so the user starts from a rough cut, not an empty timeline.
 
 **Auto-assembly**
 
@@ -258,7 +258,7 @@ Planned for v1.1–1.2: after the V1 workflow is finished, and before V2. The la
 | Tool | License | Use |
 | --- | --- | --- |
 | [ffmpeg](https://ffmpeg.org/legal.html) | LGPL (GPL if built with x264 / x265) | Rendering, transitions, crop, audio mixing, ProRes encoding |
-| [OpenCut](https://github.com/OpenCut-app/OpenCut) | MIT | Planned base for the editor. It is mid-rewrite with an Editor API coming; integrate once that is stable, and pin the version. |
+| [OpenCut](https://github.com/OpenCut-app/OpenCut) | MIT | Base for the editor (DL-134). Its editing core is ported from the archived `opencut-classic` repo at a pinned commit; the main repo is an unfinished rewrite. Also used: mediabunny (MPL-2.0, unmodified dependency) and opencut-wasm (MIT). |
 | [Remotion](https://www.remotion.dev/docs/license/faq) | Free only for individuals and companies of up to 3 people | Not used: users at larger companies would need a paid license |
 
 Licensing note: an ffmpeg build that includes x264 or x265 is GPL, which would force the whole app to GPL. Use an LGPL build, with the OS hardware encoders for H.264 / H.265 (VideoToolbox on macOS, Media Foundation on Windows), unless the app itself is GPL.
@@ -607,12 +607,12 @@ Build in vertical slices. Each slice works end to end in the desktop app, and ea
 7. **Skills:** skills folder in Agent Skills format, the skill manager, pickers on LLM steps and on image/video forms (rewrite with Claude or append raw), starter skills.
 8. **Idea node:** idea → synopsis → auto script.
 9. **More models:** the remaining V1 models: Kling, MiniMax, OpenAI and Gemini clients, plus the other Seedance and Seedream versions.
-10. **Built-in editor:** (v1.1–1.2, built on OpenCut) auto-assembly by scene and shot, multi-track editing, transitions, effects, crop, imported music and sound effects, titles, and MP4 / ProRes MOV export with ffmpeg.
+10. **Built-in editor:** (DL-134, built on OpenCut) auto-assembly by scene and shot, multi-track editing, transitions, effects, crop, imported music and sound effects, titles, and MP4 / ProRes MOV export with ffmpeg.
 
 **Out of scope for V1**
 
 - Web app, hosted server and MCP server.
-- Built-in video editor: v1.1–1.2, built on OpenCut. V1 exports clips plus an EDL / FCPXML timeline.
+- Built-in video editor: DL-134, built on OpenCut. V1 exports clips plus an EDL / FCPXML timeline.
 - Free-form sandbox nodes (test shots, mood boards); V1 canvas is the fixed pipeline only.
 - Script import formats other than pasted text or Markdown (Fountain, Final Draft, PDF).
 - Team workspaces and real-time co-editing.
