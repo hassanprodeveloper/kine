@@ -79,9 +79,9 @@ export function select(selection: Selection | null, store: StoreApi<KineState> =
   store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null, scriptPanel: null } }));
 }
 
-/** V14-T16: switches the project screen between the canvas and the list; a view change sends no command. */
-export function setView(view: 'canvas' | 'list', store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, view } }));
+/** V14-T16, DL-134: switches the project screen between the canvas, the list and the editor; a view change sends no command. The editor clears the selection and the right slot (A-E0-9). */
+export function setView(view: 'canvas' | 'list' | 'editor', store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: view === 'editor' ? { ...s.ui, view, selection: null, rightPanel: null, elementSubjectId: null, scriptPanel: null } : { ...s.ui, view } }));
 }
 
 /** DL-82: collapses or shows the Outline aside (`outline`) or the right slot (`right`); the selection is untouched. */

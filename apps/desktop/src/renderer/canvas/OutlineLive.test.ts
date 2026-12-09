@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOutline } from './OutlineLive';
+import { buildOutline, isEditorRow } from './OutlineLive';
 
 const node = (type: string, state = 'ready') => ({ type, canvas: 'root', state });
 const entities = {
@@ -22,5 +22,13 @@ describe('buildOutline (C8)', () => {
     const shots = rows.filter((r) => r.depth === 2);
     expect(shots.map((r) => [r.label, r.state])).toEqual([['SH01', 'ok'], ['SH02', 'run']]);
     expect(target['x1']).toBe('g');
+  });
+});
+
+describe('Video editor row (DL-134)', () => {
+  it('only the editor node row opens the Editor view', () => {
+    expect(isEditorRow(entities, 'i')).toBe(true);
+    expect(isEditorRow(entities, 'h')).toBe(false);
+    expect(isEditorRow(entities, 'sc1')).toBe(false);
   });
 });

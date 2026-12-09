@@ -31,7 +31,9 @@ export interface LiveSeed {
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
-  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
+  /** The `editor.get` answer (DL-134); the stub answers an empty project at 24 fps when absent. */
+  editor?: QueryMap['editor.get']['result'];
+  ui?: { view?: 'canvas' | 'list' | 'editor'; approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
   /** A fixed clock (ms) the ticker reads instead of `Date.now()`, so a generating card shows the reference's "0:42" (S4-T09). */
@@ -510,6 +512,13 @@ function briefSeed(base: LiveSeed): LiveSeed {
 }
 
 /** U6-T05: answers for the node dialogs and the shot inspector's Next prompt, so a live-seeded canvas shows content instead of "fixture stub: no seed for …" (A-U6-1). Fixture copy only. */
+/** DL-134: the Editor view, nothing selected. */
+function withEditorView(base: LiveSeed): LiveSeed {
+  const rest = { ...base };
+  delete rest.selection;
+  return { ...rest, ui: { ...base.ui, view: 'editor' } };
+}
+
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
 function withScriptPanel(base: LiveSeed): LiveSeed {
   return { ...base, ui: { ...base.ui, scriptPanel: { nodeId: ulid(10), versionId: null, mode: 'view' } } };
@@ -1099,6 +1108,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
   'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+  // DL-134: the Editor view, empty (the stub answers an empty editor project); no selection.
+  'editor-empty': withEditorView(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

@@ -23,6 +23,8 @@ import { dialogOrMenuOpen } from '../app/overlayOpen';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
 const Overlay = lazy(() => import('../overlay/Overlay'));
+// DL-134: the Editor view is lazy-loaded too (13 "Heavy panels").
+const EditorScreen = lazy(() => import('../editor/EditorScreen'));
 
 /** Leaves the project: the engine closes it first; on failure the screen stays and the error is returned. */
 export async function leaveProject(client: Pick<KineClient, 'command'>, projectId: string, goHome: () => void): Promise<Error | null> {
@@ -84,7 +86,7 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
 }
 
 /** V14-T16 (PL-43): the Canvas/List switch, a kit ToggleButtonGroup floating at the canvas top-left (A-V14-T16-1). */
-export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
+export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list' | 'editor'; onChange(v: 'canvas' | 'list' | 'editor'): void }) {
   return (
     <ToggleButtonGroup
       aria-label="View"
@@ -93,11 +95,12 @@ export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChan
       selectedKeys={[view]}
       onSelectionChange={(keys) => {
         const k = [...keys][0];
-        if ((k === 'canvas' || k === 'list') && k !== view) onChange(k);
+        if ((k === 'canvas' || k === 'list' || k === 'editor') && k !== view) onChange(k);
       }}
     >
       <ToggleButton id="canvas" variant="secondary">Canvas</ToggleButton>
       <ToggleButton id="list" variant="secondary">List</ToggleButton>
+      <ToggleButton id="editor" variant="secondary">Editor</ToggleButton>
     </ToggleButtonGroup>
   );
 }
@@ -213,6 +216,11 @@ export default function ProjectScreen() {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
         {/* The Canvas/List switch floats over the top-left of the canvas (owner 2026-12-06, amends A-U5-T06-3). */}
+        {view === 'editor' ? (
+          <Suspense fallback={null}>
+            <EditorScreen projectId={projectId} toolbarStart={<ViewSwitch view={view} onChange={setView} />} />
+          </Suspense>
+        ) : (
         <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
           {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
           <div
@@ -222,6 +230,7 @@ export default function ProjectScreen() {
             <ViewSwitch view={view} onChange={setView} />
           </div>
         </div>
+        )}
       </div>
     );
   }

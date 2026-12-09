@@ -1,6 +1,6 @@
 // Stub engine port for live-seeded fixtures (dev and test builds only): it stands where the preload's `window.kine`
 // would, answers queries from the seed, records every command and acknowledges it with `null`, and sends no frames.
-import type { PreflightIssueDto, QueryMap } from '@kine/schema';
+import { emptyEditorProject, type PreflightIssueDto, type QueryMap } from '@kine/schema';
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
 import type { LiveSeed } from './seed';
@@ -38,6 +38,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
   if (type === 'take.reviseEstimate') return seed.reviseEstimate;
+  if (type === 'editor.get') return seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 };
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'lessons.list') {
     const status = (payload as { status?: string } | undefined)?.status;

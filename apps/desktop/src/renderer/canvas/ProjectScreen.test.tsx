@@ -18,8 +18,9 @@ describe('ProjectScreen layout', () => {
     expect(html).toContain('<div class="k-overline" style="padding:var(--spacing-1) var(--spacing-2) 0">Pipeline</div>');
   });
 
-  it('draws the Canvas/List switch as a View group with the current view checked (PL-43)', () => {
+  it('draws the Canvas/List/Editor switch as a View group with the current view checked (PL-43, DL-134)', () => {
     render(<ViewSwitch view="list" onChange={() => undefined} />);
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Canvas', 'List', 'Editor']);
     expect(screen.getByRole('radiogroup', { name: 'View' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Canvas' }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')).toBe('true');
@@ -32,6 +33,8 @@ describe('ProjectScreen layout', () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('radio', { name: 'List' }));
     expect(onChange).toHaveBeenCalledWith('list');
+    fireEvent.click(screen.getByRole('radio', { name: 'Editor' }));
+    expect(onChange).toHaveBeenCalledWith('editor');
   });
 
   it('the bare layout and the static fixture carry no switch (the switch belongs to ProjectScreen)', () => {

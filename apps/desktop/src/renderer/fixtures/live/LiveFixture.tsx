@@ -43,6 +43,7 @@ function install(name: string): boolean {
       elementSubjectId: selection?.kind === 'element' ? selection.id : null,
       approveSceneId: seed.ui?.approveSceneId ?? null,
       scriptPanel,
+      view: seed.ui?.view ?? 'canvas',
       sceneEditDraft: seed.ui?.sceneEditDraft ?? null,
     },
   }));

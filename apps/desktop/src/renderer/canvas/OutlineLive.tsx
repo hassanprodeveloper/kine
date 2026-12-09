@@ -2,7 +2,7 @@
 // Scenes, the selected scene's shots under it. Clicking a row selects its node and pans the canvas there (focusNode).
 import { useMemo } from 'react';
 import type { IconKey } from '../shell/icons';
-import { useKine, type KineState } from '../store';
+import { setView, useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { OutlineTree, type OutlineRow, type OutlineState } from './design/OutlineTree';
 import { focusNode } from './live/focus';
@@ -69,6 +69,11 @@ export function buildOutline(s: Pick<KineState, 'entities'>, selection: KineStat
   return { rows, target };
 }
 
+/** DL-134: the "Video editor" row is the editor node's own row (its id is the node id); it opens the Editor view instead of panning. */
+export function isEditorRow(entities: KineState['entities'], rowId: string): boolean {
+  return (entities['nodes']?.[rowId] as { type?: unknown } | undefined)?.type === 'editor';
+}
+
 /** The tree in the aside's Pipeline section. */
 export function OutlineLive() {
   const entities = useKine((s) => s.entities);
@@ -80,5 +85,5 @@ export function OutlineLive() {
     if (scene) return scene.id;
     return outline.rows.find((r) => outline.target[r.id] === selection.id && r.depth !== 2)?.id ?? null;
   }, [outline, selection]);
-  return <OutlineTree rows={outline.rows} selectedId={selectedRow} onSelect={(id) => { const t = outline.target[id]; if (t !== undefined) focusNode(t); }} />;
+  return <OutlineTree rows={outline.rows} selectedId={selectedRow} onSelect={(id) => { const t = outline.target[id]; if (t === undefined) return; if (isEditorRow(entities, id)) setView('editor'); else focusNode(t); }} />;
 }
