@@ -90,3 +90,41 @@ describe('editor store (E1-T02b)', () => {
     expect(parseAspect('x')).toBeCloseTo(16 / 9);
   });
 });
+
+describe('editor store applyRemote (E2-T03b)', () => {
+  async function ready() {
+    const f = fake(1, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    return s;
+  }
+  it('keeps the selection when the id still exists and drops it otherwise', async () => {
+    const s = await ready();
+    s.getState().select('c2');
+    const next = film();
+    s.getState().applyRemote(next, 2);
+    expect(s.getState().selectedId).toBe('c2');
+    expect(s.getState().rev).toBe(2);
+    next.tracks.main.elements = next.tracks.main.elements.filter((e) => e.id !== 'c2');
+    s.getState().applyRemote(next, 3);
+    expect(s.getState().selectedId).toBeNull();
+  });
+  it('clamps the time to the new duration without snapping, and keeps playing', async () => {
+    const s = await ready();
+    s.setState({ currentTime: 149000, playing: true });
+    const next = film();
+    next.tracks.main.elements = next.tracks.main.elements.slice(0, 2);
+    s.getState().applyRemote(next, 2);
+    expect(s.getState().currentTime).toBe(100000);
+    expect(s.getState().playing).toBe(true);
+    s.setState({ currentTime: 12345 });
+    s.getState().applyRemote(next, 3);
+    expect(s.getState().currentTime).toBe(12345);
+  });
+  it('starts with no offers and setOffers stores them', async () => {
+    const s = await ready();
+    expect(s.getState().offers).toEqual([]);
+    s.getState().setOffers([{ id: 'o', kind: 'swap', elementId: 'c1', name: 'c1', newName: 'x' }]);
+    expect(s.getState().offers).toHaveLength(1);
+  });
+});

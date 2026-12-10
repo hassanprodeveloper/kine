@@ -36,6 +36,8 @@ export interface LiveSeed {
   editor?: QueryMap['editor.get']['result'];
   /** The project `editor.assemble` stores at rev 1 on the first open (E1-T02b); the stub answers `assembled:false` when absent. */
   editorAssembled?: EditorProject;
+  /** E2-T03b (A-E2-10): what the engine does while the editor is open. `StubPort.step()` sends the next step's events as one frame; the next `editor.sync` stores its project. */
+  editorSyncSteps?: { events: { type: string; entityId: string; data: unknown }[]; project: EditorProject }[];
   ui?: { view?: 'canvas' | 'list' | 'editor'; approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
@@ -575,6 +577,41 @@ function editorGeneratingSeed(base: LiveSeed): LiveSeed {
   const cards = snap.cards.map((c) => (c.id === card.id ? { ...c, selected_take_id: null } : c));
   const next: LiveSeed = { ...base, snapshot: { ...snap, cards, takes } };
   return { ...withEditorView(next), editorAssembled: assembledEditorProject(next, { placeholders: true }) };
+}
+
+/**
+ * E2-T03b: `editor-generating` plus two engine steps. Step 1 makes the "Generating…" slot's take ready and selected (the slot becomes a clip of the
+ * same duration); step 2 does the same for the next slot, reusing that asset (A-E2-10). Every step keeps the timeline length.
+ */
+function editorSyncSeed(base: LiveSeed): LiveSeed {
+  const generating = editorGeneratingSeed(base);
+  const els = generating.editorAssembled!.tracks.main.elements;
+  const slots = els.filter((e) => e.type === 'placeholder');
+  const first = slots[0];
+  const second = slots[1];
+  if (first?.type !== 'placeholder' || second?.type !== 'placeholder') throw new Error('live seed: editor-sync needs two slots');
+  const snap = base.snapshot;
+  const card = snap.cards.find((c) => c.shot_id === first.shotId && c.kind === 'shot_video');
+  const take = card === undefined ? undefined : snap.takes.find((t) => t.id === card.selected_take_id);
+  const assetId = take?.output_asset_id ?? null;
+  if (card === undefined || take === undefined || assetId === null) throw new Error('live seed: editor-sync needs the first slot shot to have a ready take in the base');
+  const clipFor = (slot: typeof first, name: string): EditorProject['tracks']['main']['elements'][number] => ({
+    type: 'video', id: slot.id, name, startTime: slot.startTime, duration: slot.duration, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto', assetId, source: { shotId: slot.shotId, cardId: card.id, takeId: take.id, assetId },
+  });
+  const swap = (project: EditorProject, slot: typeof first, name: string): EditorProject => ({
+    ...project,
+    tracks: { ...project.tracks, main: { ...project.tracks.main, elements: project.tracks.main.elements.map((e) => (e.id === slot.id ? clipFor(slot, name) : e)) } },
+  });
+  const events = [
+    { type: 'take.upserted', entityId: take.id, data: { status: 'ready', output_asset_id: assetId } },
+    { type: 'asset.updated', entityId: assetId, data: { state: 'ready' } },
+    { type: 'card.upserted', entityId: card.id, data: { selected_take_id: take.id } },
+  ];
+  const name1 = `${first.name}_T01`;
+  const name2 = `${second.name}_T01`;
+  const project1 = swap(generating.editorAssembled!, first, name1);
+  const project2 = swap(project1, second, name2);
+  return { ...generating, editorSyncSteps: [{ events, project: project1 }, { events: [{ type: 'shot.upserted', entityId: second.shotId, data: {} }], project: project2 }] };
 }
 
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
@@ -1171,6 +1208,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'editor-generating': editorGeneratingSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // E2-T03b: `editor-generating` plus two engine steps the spec releases with `__kineFixtureEditorStep()`.
+  'editor-sync': editorSyncSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

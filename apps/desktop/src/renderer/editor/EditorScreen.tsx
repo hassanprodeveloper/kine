@@ -12,6 +12,7 @@ import PropertiesPanel from './panels/PropertiesPanel';
 import PreviewPanel from './preview/PreviewPanel';
 import { EditorStoreProvider } from './store/context';
 import { createEditorStore } from './store/editor-store';
+import { startLiveSync } from './sync/live-sync';
 import TimelinePanel from './timeline/TimelinePanel';
 
 export type EditorScreenState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
@@ -64,6 +65,8 @@ export default function EditorScreen({ projectId, toolbarStart }: { projectId: s
     void store.getState().load();
   }, [store]);
   const status = useStore(store, (s) => s.status);
+  // Film events keep the timeline in sync (E2-T03b); the first flush waits for the editor to be ready.
+  useEffect(() => (status === 'ready' ? startLiveSync(getKine(), store, projectId) : undefined), [store, projectId, status]);
   const error = useStore(store, (s) => s.error);
   const state: EditorScreenState = status === 'error' ? { kind: 'error', message: error ?? 'Could not load the editor' } : { kind: status };
   return (

@@ -3,7 +3,7 @@
 import { emptyEditorProject, type PreflightIssueDto, type QueryMap } from '@kine/schema';
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
-import type { LiveSeed } from './seed';
+import { LIVE_PROJECT_ID, type LiveSeed } from './seed';
 
 /** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
 const WRITE_PROMPT_DELAY_MS = 1200;
@@ -21,6 +21,8 @@ export interface RecordedCommand {
 export interface StubPort extends ClientPort {
   /** Every command the live screen sent, in order. */
   readonly commands: RecordedCommand[];
+  /** E2-T03b: sends the next `editorSyncSteps` events as one frame; the next `editor.sync` stores that step's project. */
+  step?(): void;
 }
 
 type Request = { kind: string; id: string; type?: string; payload?: unknown; stream?: string };
@@ -175,8 +177,19 @@ export function createStubPort(seed: LiveSeed): StubPort {
     specRev += 1;
     reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'shot.upserted', entityId: shotId, data: { spec: { fixtureRev: specRev }, ...extra } }] });
   };
+  /** E2-T03b: steps sent by `step()` and not yet stored by an `editor.sync`. */
+  let stepsSent = 0;
+  let stepsStored = 0;
   return {
     commands,
+    step() {
+      const next = seed.editorSyncSteps?.[stepsSent];
+      if (next === undefined) return;
+      stepsSent += 1;
+      const from = seq + 1;
+      seq += next.events.length;
+      reply({ kind: 'frame', stream: `project:${LIVE_PROJECT_ID}`, fromSeq: from, toSeq: seq, events: next.events.map((e, i) => ({ seq: from + i, ts: 0, ...e })) });
+    },
     post(raw) {
       const m = raw as Request;
       if (m.kind === 'command') {
@@ -304,6 +317,21 @@ export function createStubPort(seed: LiveSeed): StubPort {
             seed.editor = { project: seed.editorAssembled, rev: 1, fps: 24 };
             reply({ kind: 'result', id: m.id, ok: true, data: { rev: 1, assembled: true } });
           } else reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur?.rev ?? 0, assembled: false } });
+          return;
+        }
+        // E2-T03b (A-E2-10): `editor.sync` stores the next released step at rev + 1, else answers "nothing changed".
+        if (m.type === 'editor.sync') {
+          const cur = seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 as const };
+          const step = stepsStored < stepsSent ? seed.editorSyncSteps?.[stepsStored] : undefined;
+          if (step === undefined) {
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev, changed: false, changes: [], offers: [] } });
+            return;
+          }
+          stepsStored += 1;
+          seed.editor = { ...cur, project: step.project, rev: cur.rev + 1 };
+          const before = new Set(cur.project.tracks.main.elements.map((e) => `${e.id}:${e.type}`));
+          const changes = step.project.tracks.main.elements.filter((e) => !before.has(`${e.id}:${e.type}`)).map((e) => ({ kind: 'replace' as const, elementId: e.id, name: e.name }));
+          reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev + 1, changed: true, changes, offers: [] } });
           return;
         }
         if (m.type === 'editor.save') {

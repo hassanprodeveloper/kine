@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'editor-generating', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'editor-generating', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -744,5 +744,22 @@ describe('editor-generating seed (E2-T02)', () => {
     expect(seed.snapshot.takes.filter((t) => t.card_id === card.id).map((t) => t.status)).toContain('generating');
     expect(slot.startTime).toBe(els[0]!.startTime + els[0]!.duration);
     expect(els[2]!.startTime).toBe(slot.startTime + slot.duration);
+  });
+});
+
+describe('editor-sync seed (E2-T03b)', () => {
+  const seed = LIVE_SEEDS['editor-sync']!;
+  const start = EditorProjectSchema.parse(seed.editorAssembled);
+  const end = (p: typeof start): number => Math.max(...p.tracks.main.elements.map((e) => e.startTime + e.duration));
+  it('has two steps whose projects parse and keep the start duration', () => {
+    expect(seed.editorSyncSteps).toHaveLength(2);
+    for (const step of seed.editorSyncSteps!) expect(end(EditorProjectSchema.parse(step.project))).toBe(end(start));
+  });
+  it('step 1 sends take, asset and card events and turns the first slot into a clip; step 2 fills the next slot', () => {
+    const [one, two] = seed.editorSyncSteps!;
+    expect(one!.events.map((e) => e.type)).toEqual(['take.upserted', 'asset.updated', 'card.upserted']);
+    const slots = (p: typeof start) => p.tracks.main.elements.filter((e) => e.type === 'placeholder').length;
+    expect(slots(one!.project)).toBe(slots(start) - 1);
+    expect(slots(two!.project)).toBe(slots(start) - 2);
   });
 });
