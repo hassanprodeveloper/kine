@@ -34,8 +34,8 @@ export function splitCommand({ at, keep }: { at: number; keep: SplitKeep }): Com
           used.add(rightId);
           const leftDur = t - e.startTime;
           const rightDur = e.duration - leftDur;
-          const left = { ...e, duration: leftDur, trimEnd: e.trimEnd + rightDur } as EditorElement;
-          const right = { ...e, id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + leftDur } as EditorElement;
+          const left = { ...e, duration: leftDur, trimEnd: e.trimEnd + rightDur, origin: 'user' } as EditorElement;
+          const right = { ...e, id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + leftDur, origin: 'user' } as EditorElement;
           targets.push(e.id, rightId);
           if (keep !== 'right') kept.push(e.id);
           if (keep !== 'left') kept.push(rightId);

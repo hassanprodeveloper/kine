@@ -32,6 +32,12 @@ describe('splitCommand', () => {
     expect(r.selection).toEqual(['a', 'a-2']);
     expect(() => EditorProjectSchema.parse(r.project)).not.toThrow();
   });
+  it('both parts become origin user', () => {
+    const r = splitCommand({ at: S, keep: 'both' }).apply(project(), ctx(['a']))!;
+    expect(project().tracks.main.elements[0]!.origin).toBe('auto');
+    expect(r.project.tracks.main.elements.slice(0, 2).map((e) => e.origin)).toEqual(['user', 'user']);
+    expect(() => EditorProjectSchema.parse(r.project)).not.toThrow();
+  });
   it('with no selection splits every unlocked element under the playhead on visible tracks', () => {
     const p = project();
     const r = splitCommand({ at: 2 * S, keep: 'both' }).apply(p, ctx())!;
