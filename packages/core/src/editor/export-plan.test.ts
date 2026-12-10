@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { emptyEditorProject, type EditorElement, type EditorProject, type EditorTrack } from '@kine/schema';
+import { planEditorExport } from './export-plan';
+
+const F = 5000; // ticks per frame at 24 fps
+const base = { name: '', trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto' as const };
+const vid = (id: string, startTime: number, duration: number, o: Partial<Extract<EditorElement, { type: 'video' }>> = {}): EditorElement => ({
+  ...base, id, type: 'video', assetId: `a-${id}`, muted: false, source: null, startTime, duration, ...o,
+});
+const ph = (id: string, startTime: number, duration: number): EditorElement => ({ ...base, id, type: 'placeholder', shotId: 's', sceneId: 'c', startTime, duration });
+const txt = (id: string, startTime: number, duration: number, hidden = false): EditorElement => ({ ...base, id, type: 'text', content: 'x', startTime, duration, hidden });
+const aud = (id: string, startTime: number, duration: number): EditorElement => ({ ...base, id, type: 'audio', assetId: 'm', muted: false, startTime, duration });
+const img = (id: string, startTime: number, duration: number): EditorElement => ({ ...base, id, type: 'image', assetId: 'i', startTime, duration });
+const track = (id: string, elements: EditorElement[], o: Partial<EditorTrack> = {}): EditorTrack => ({ id, name: id, muted: false, hidden: false, elements, ...o });
+const doc = (main: EditorElement[], extra: { overlay?: EditorTrack[]; audio?: EditorTrack[]; main?: Partial<EditorTrack> } = {}): EditorProject => {
+  const p = emptyEditorProject();
+  p.tracks.main = track('main', main, extra.main);
+  p.tracks.overlay = extra.overlay ?? [];
+  p.tracks.audio = extra.audio ?? [];
+  return p;
+};
+const three = () => [vid('a', 0, 10 * F), vid('b', 10 * F, 20 * F), vid('c', 30 * F, 5 * F)];
+
+describe('planEditorExport', () => {
+  it('three back-to-back clips are fast', () => {
+    const p = planEditorExport(doc(three()), 24);
+    expect(p.path).toBe('fast');
+    expect(p.reasons).toEqual([]);
+    expect(p.segments.map((s) => s.elementId)).toEqual(['a', 'b', 'c']);
+    expect(p.durationTicks).toBe(35 * F);
+    expect(p.durationFrames).toBe(35);
+  });
+  it('orders by startTime and keeps trims as inTicks', () => {
+    const p = planEditorExport(doc([vid('b', 10 * F, 5 * F, { trimStart: 7 * F }), vid('a', 0, 10 * F, { trimStart: 3 * F })]), 24);
+    expect(p.path).toBe('fast');
+    expect(p.segments).toEqual([
+      { elementId: 'a', assetId: 'a-a', startTicks: 0, inTicks: 3 * F, durationTicks: 10 * F },
+      { elementId: 'b', assetId: 'a-b', startTicks: 10 * F, inTicks: 7 * F, durationTicks: 5 * F },
+    ]);
+  });
+  it('visible text on overlay: overlay + text', () => {
+    const p = planEditorExport(doc(three(), { overlay: [track('o', [txt('t', 0, 5 * F)])] }), 24);
+    expect(p.path).toBe('render');
+    expect(p.reasons).toEqual(['overlay', 'text']);
+  });
+  it('hidden overlay element or hidden track stays fast', () => {
+    expect(planEditorExport(doc(three(), { overlay: [track('o', [txt('t', 0, 5 * F, true)])] }), 24).path).toBe('fast');
+    expect(planEditorExport(doc(three(), { overlay: [track('o', [txt('t', 0, 5 * F)], { hidden: true })] }), 24).path).toBe('fast');
+  });
+  it('audio element: audio_track', () => {
+    const p = planEditorExport(doc(three(), { audio: [track('au', [aud('m', 0, 5 * F)])] }), 24);
+    expect(p.reasons).toEqual(['audio_track']);
+  });
+  it('image on main: image', () => {
+    expect(planEditorExport(doc([vid('a', 0, 5 * F), img('i', 5 * F, 5 * F)]), 24).reasons).toEqual(['image']);
+  });
+  it('muted clip or muted main track: muted', () => {
+    expect(planEditorExport(doc([vid('a', 0, 5 * F, { muted: true })]), 24).reasons).toEqual(['muted']);
+    expect(planEditorExport(doc(three(), { main: { muted: true } }), 24).reasons).toEqual(['muted']);
+  });
+  it('placeholder between clips, or late start: gap', () => {
+    expect(planEditorExport(doc([vid('a', 0, 5 * F), ph('p', 5 * F, 5 * F), vid('b', 10 * F, 5 * F)]), 24).reasons).toEqual(['gap']);
+    expect(planEditorExport(doc([vid('a', 2 * F, 5 * F)]), 24).reasons).toEqual(['gap']);
+  });
+  it('hidden middle clip is a gap and not a segment', () => {
+    const p = planEditorExport(doc([vid('a', 0, 5 * F), vid('b', 5 * F, 5 * F, { hidden: true }), vid('c', 10 * F, 5 * F)]), 24);
+    expect(p.reasons).toEqual(['gap']);
+    expect(p.segments.map((s) => s.elementId)).toEqual(['a', 'c']);
+  });
+  it('trailing placeholders add no duration', () => {
+    const p = planEditorExport(doc([vid('a', 0, 5 * F), ph('p', 5 * F, 9 * F)]), 24);
+    expect(p.durationTicks).toBe(5 * F);
+    expect(p.path).toBe('fast');
+  });
+  it('empty project', () => {
+    expect(planEditorExport(emptyEditorProject(), 24)).toEqual({ path: 'fast', reasons: [], durationTicks: 0, durationFrames: 0, segments: [] });
+  });
+  it('reasons are sorted in the fixed order', () => {
+    const p = planEditorExport(doc([vid('a', F, 5 * F, { muted: true }), img('i', 6 * F, F)], { overlay: [track('o', [txt('t', 0, F)])], audio: [track('au', [aud('m', 0, F)])] }), 24);
+    expect(p.reasons).toEqual(['overlay', 'audio_track', 'image', 'text', 'muted', 'gap']);
+  });
+  it('200 random cut-only documents: duration is the sum, no overlaps', () => {
+    let s = 12345;
+    const rnd = (n: number) => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0), s % n);
+    for (let k = 0; k < 200; k++) {
+      let t = 0;
+      const els: EditorElement[] = [];
+      for (let i = 0, n = 1 + rnd(8); i < n; i++) {
+        const d = (1 + rnd(100)) * F;
+        els.push(vid(`e${i}`, t, d, { trimStart: rnd(50) * F }));
+        t += d;
+      }
+      const p = planEditorExport(doc(els.reverse()), 24);
+      expect(p.path).toBe('fast');
+      expect(p.durationTicks).toBe(p.segments.reduce((a, x) => a + x.durationTicks, 0));
+      p.segments.forEach((x, i) => i > 0 && expect(x.startTicks).toBeGreaterThanOrEqual(p.segments[i - 1]!.startTicks + p.segments[i - 1]!.durationTicks));
+    }
+  });
+});
