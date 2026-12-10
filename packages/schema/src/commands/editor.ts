@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { EditorOriginSchema, EditorProjectSchema } from "../editor";
+import { EditorOriginSchema, EditorProjectSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "../editor";
 import { defineCommandSchemas } from "./map";
 
 // editor.save (E0-T03, 03 §3 `editor`): replaces the editor project when baseRev is current. Emits editor.updated.
@@ -14,14 +14,29 @@ export const EditorSaveCommandResultSchema = z.strictObject({ rev: z.number().in
 export const EditorAssembleCommandPayloadSchema = z.strictObject({});
 export const EditorAssembleCommandResultSchema = z.strictObject({ rev: z.number().int().nonnegative(), assembled: z.boolean() });
 
+// editor.sync (E2-T03a, A-E2-8): reconciles the stored editor project with the film in the engine; writes only when something changes.
+export const EditorSyncCommandPayloadSchema = z.strictObject({
+  accept: z.array(z.string().min(1)).default([]),
+  rebuild: z.boolean().default(false),
+  dryRun: z.boolean().default(false),
+});
+export const EditorSyncCommandResultSchema = z.strictObject({
+  rev: z.number().int().nonnegative(),
+  changed: z.boolean(),
+  changes: z.array(EditorSyncChangeSchema),
+  offers: z.array(EditorSyncOfferSchema),
+});
+
 declare module "./map" {
   interface CommandMap {
     "editor.save": { payload: z.input<typeof EditorSaveCommandPayloadSchema>; result: z.output<typeof EditorSaveCommandResultSchema> };
     "editor.assemble": { payload: z.input<typeof EditorAssembleCommandPayloadSchema>; result: z.output<typeof EditorAssembleCommandResultSchema> };
+    "editor.sync": { payload: z.input<typeof EditorSyncCommandPayloadSchema>; result: z.output<typeof EditorSyncCommandResultSchema> };
   }
 }
 
 defineCommandSchemas({
   "editor.save": { payload: EditorSaveCommandPayloadSchema, result: EditorSaveCommandResultSchema },
   "editor.assemble": { payload: EditorAssembleCommandPayloadSchema, result: EditorAssembleCommandResultSchema },
+  "editor.sync": { payload: EditorSyncCommandPayloadSchema, result: EditorSyncCommandResultSchema },
 });

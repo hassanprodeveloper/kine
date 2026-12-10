@@ -196,6 +196,7 @@ Commands:
 
 - `editor.save`
 - `editor.assemble`
+- `editor.sync`
 - `idea.skip`
 - `node.update`
 - `node.place`

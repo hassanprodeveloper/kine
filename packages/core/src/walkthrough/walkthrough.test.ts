@@ -431,6 +431,14 @@ describe('walkthrough (DM-11)', () => {
     expect(res).toEqual({ rev: stored[0]?.rev ?? 0, assembled: false });
   });
 
+  it('edits: editor.sync returns the stored rev and changes nothing on the walkthrough film', async () => {
+    // the saved project above is empty, so the first sync adds the film's clips; the repeat is then a no-op
+    await rig.ok('editor.sync', {});
+    const stored = rows<{ rev: number }>('SELECT rev FROM editor_project');
+    const res = await rig.ok<{ rev: number; changed: boolean }>('editor.sync', {});
+    expect(res).toMatchObject({ rev: stored[0]?.rev ?? 0, changed: false });
+  });
+
   it('edits: canvas, film, style, lesson, sound plan, script and scene commands that run no LLM step change their rows', async () => {
     const one = <T = Record<string, unknown>>(sql: string, ...a: unknown[]) => rows<T>(sql, ...a)[0]!;
     const proj = () => one<{ brief_json: string | null; style_json: string | null; style_policy_json: string | null; video_type: string; settings_json: string }>('SELECT brief_json, style_json, style_policy_json, video_type, settings_json FROM project');

@@ -9,6 +9,7 @@ import { discoverCommands } from '../registry';
 import { query as editorGet } from '../../queries/editor-get';
 import { command as assemble, meta as assembleMeta } from './assemble';
 import { command as save, meta } from './save';
+import { command as sync, meta as syncMeta } from './sync';
 
 const DIR = resolve(__dirname, '../../../../../migrations/project');
 const SQL = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(resolve(DIR, f), 'utf8').replaceAll('--> statement-breakpoint', '')).join('\n');
@@ -89,5 +90,112 @@ describe('editor.assemble', () => {
     expect(await assemble.handle(ctx(), {})).toEqual({ rev: 1, assembled: false });
     expect((await editorGet.handle(ctx(), {})).project).toEqual(project);
     expect(emitted).toHaveLength(0);
+  });
+});
+
+describe('editor.sync', () => {
+  const addShot = (n: string, state = 'ready', sceneKey = 'a') => {
+    if (!db.prepare('SELECT 1 FROM scene WHERE id = ?').get(`sc-${sceneKey}`)) db.prepare('INSERT INTO scene (id,order_key,folder_name,slugline) VALUES (?,?,?,?)').run(`sc-${sceneKey}`, sceneKey, `S_${sceneKey}`, `Scene ${sceneKey}`);
+    db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,'{}')").run(`sh${n}`, `sc-${sceneKey}`, n, `SH${n}`);
+    db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at,duration_ms) VALUES (?,'video','take',?,?,'generated',1,2000)").run(`a${n}`, `assets/${n}.mp4`, state);
+    if (!db.prepare('SELECT 1 FROM node WHERE id = ?').get('n1')) db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,created_at,updated_at) VALUES ('n1','shots','main','k','ready',1,1)").run();
+    db.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,?,'shot_video',?)").run(`c${n}`, 'n1', `sh${n}`);
+    db.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES (?,?,1,'final','{}',?,?,1)").run(`t${n}`, `c${n}`, state === 'ready' ? 'ready' : 'generating', `a${n}`, );
+    if (state === 'ready') db.prepare('UPDATE card SET selected_take_id = ? WHERE id = ?').run(`t${n}`, `c${n}`);
+  };
+  const clips = async () => (await editorGet.handle(ctx(), {})).project.tracks.main.elements;
+
+  it('is discovered with metadata', () => {
+    expect(discoverCommands().get('editor.sync')).toBeDefined();
+    expect(syncMeta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+
+  it('rev 0 writes nothing', async () => {
+    addShot('1');
+    expect(await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false })).toEqual({ rev: 0, changed: false, changes: [], offers: [] });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM editor_project').get()).toEqual({ n: 0 });
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('inserts a new ready shot once (origin auto), then is idempotent', async () => {
+    addShot('1');
+    await assemble.handle(ctx(), {});
+    addShot('2');
+    emitted.length = 0;
+    const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect(res).toMatchObject({ rev: 2, changed: true, offers: [] });
+    expect(res.changes.map((c) => c.kind)).toEqual(['insert']);
+    expect(emitted).toEqual([[{ type: 'editor.updated', entityId: 'p', data: { rev: 2, origin: 'auto' } }]]);
+    const els = await clips();
+    expect(els.map((e) => e.id)).toEqual(['clip-sh1', 'clip-sh2']);
+    expect(els[1]!.startTime).toBe(els[0]!.startTime + els[0]!.duration);
+    emitted.length = 0;
+    expect(await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false })).toMatchObject({ rev: 2, changed: false, changes: [] });
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('a generating take is a placeholder; ready + selected becomes a replace', async () => {
+    addShot('1');
+    await assemble.handle(ctx(), {});
+    addShot('2', 'pending');
+    await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect((await clips())[1]!.type).toBe('placeholder');
+    db.prepare("UPDATE asset SET state = 'ready' WHERE id = 'a2'").run();
+    db.prepare("UPDATE take SET status = 'ready' WHERE id = 't2'").run();
+    db.prepare("UPDATE card SET selected_take_id = 't2' WHERE id = 'c2'").run();
+    const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect(res.changes.map((c) => c.kind)).toEqual(['replace']);
+    expect((await clips())[1]!.type).toBe('video');
+  });
+
+  it('a user clip is never changed: a swap is an offer, accepting it replaces with origin user', async () => {
+    addShot('1');
+    await assemble.handle(ctx(), {});
+    const got = await editorGet.handle(ctx(), {});
+    got.project.tracks.main.elements[0]!.origin = 'user';
+    await save.handle(ctx(), { project: got.project, baseRev: got.rev, origin: 'user' });
+    db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at,duration_ms) VALUES ('a1b','video','take','assets/1b.mp4','ready','generated',1,2000)").run();
+    db.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES ('t1b','c1',2,'final','{}','ready','a1b',1)").run();
+    db.prepare("UPDATE card SET selected_take_id = 't1b' WHERE id = 'c1'").run();
+    emitted.length = 0;
+    const before = await editorGet.handle(ctx(), {});
+    const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect(res).toMatchObject({ rev: before.rev, changed: false, changes: [] });
+    expect(res.offers).toHaveLength(1);
+    expect(res.offers[0]!.kind).toBe('swap');
+    expect(emitted).toHaveLength(0);
+    expect(await editorGet.handle(ctx(), {})).toEqual(before);
+    const acc = await sync.handle(ctx(), { accept: [res.offers[0]!.id], rebuild: false, dryRun: false });
+    expect(acc.changed).toBe(true);
+    expect(acc.changes.map((c) => c.kind)).toEqual(['replace']);
+    expect(emitted).toEqual([[{ type: 'editor.updated', entityId: 'p', data: { rev: before.rev + 1, origin: 'user' } }]]);
+  });
+
+  it('rebuild dry-run lists and writes nothing; rebuild writes the assembled project', async () => {
+    addShot('1');
+    await assemble.handle(ctx(), {});
+    addShot('2');
+    emitted.length = 0;
+    const dry = await sync.handle(ctx(), { accept: [], rebuild: true, dryRun: true });
+    expect(dry).toMatchObject({ rev: 1, changed: false, offers: [] });
+    expect(dry.changes.map((c) => c.kind)).toEqual(['insert']);
+    expect(emitted).toHaveLength(0);
+    expect(await clips()).toHaveLength(1);
+    const res = await sync.handle(ctx(), { accept: [], rebuild: true, dryRun: false });
+    expect(res).toMatchObject({ rev: 2, changed: true });
+    expect(await clips()).toHaveLength(2);
+    expect(emitted).toEqual([[{ type: 'editor.updated', entityId: 'p', data: { rev: 2, origin: 'user' } }]]);
+  });
+
+  it('a deleted shot removes its auto clip', async () => {
+    addShot('1');
+    addShot('2');
+    await assemble.handle(ctx(), {});
+    db.prepare('DELETE FROM take WHERE card_id = ?').run('c2');
+    db.prepare('DELETE FROM card WHERE id = ?').run('c2');
+    db.prepare('DELETE FROM shot WHERE id = ?').run('sh2');
+    const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect(res.changes.map((c) => c.kind)).toEqual(['remove']);
+    expect((await clips()).map((e) => e.id)).toEqual(['clip-sh1']);
   });
 });
