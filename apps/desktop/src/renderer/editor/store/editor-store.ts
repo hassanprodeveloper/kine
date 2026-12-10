@@ -2,6 +2,9 @@
 import { emptyEditorProject, snapToFrame, type EditorFps, type EditorProject, type EditorSyncChange, type EditorSyncOffer, type KineClient } from '@kine/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { kineStore } from '../../store';
+import { createCommandManager } from '../commands/manager';
+import { applyPatch, type ProjectPatch } from '../commands/patch';
+import type { Command } from '../commands/types';
 import { elementById, projectDuration } from './selectors';
 
 export interface EditorState {
@@ -18,6 +21,11 @@ export interface EditorState {
   playing: boolean;
   /** Changes `editor.sync` offered for clips the user edited (E2-T03b); the offers UI is E2-T04. */
   offers: EditorSyncOffer[];
+  canUndo: boolean;
+  canRedo: boolean;
+  /** A save is queued or in flight. */
+  saving: boolean;
+  saveError: string | null;
   /** Offer ids dismissed in this editor session (E2-T04, A-E2-11). */
   dismissed: Set<string>;
   load(): Promise<void>;
@@ -26,6 +34,11 @@ export interface EditorState {
   acceptOffer(id: string): Promise<void>;
   /** "Rebuild from canvas" (E2-T04): a dry run only lists the changes and never refetches; the real run replaces the timeline. */
   rebuild(dryRun: boolean): Promise<EditorSyncChange[]>;
+  /** Runs a user edit (E3-T01b): applied at once, saved with `editor.save` as `origin:'user'` (A-E3-4). */
+  execute(cmd: Command): void;
+  undo(): void;
+  redo(): void;
+  retrySave(): void;
   select(id: string | null): void;
   seek(ticks: number): void;
   setPlaying(playing: boolean): void;
@@ -58,6 +71,62 @@ function projectAspect(projectId: string): number {
 export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>, projectId: string): EditorStore {
   const stream = `project:${projectId}` as const;
   return createStore<EditorState>((set, get) => {
+  const manager = createCommandManager(() => get().project);
+  /** Forward patches the engine has not stored yet (A-E3-4); rebased onto every newer remote project. */
+  let pending: ProjectPatch[] = [];
+  let inFlight = false;
+  let dirty = false;
+  const rebase = (remote: EditorProject): EditorProject => pending.reduce((p, patch) => applyPatch(p, patch, 'forward'), remote);
+  const flags = () => ({ canUndo: manager.canUndo, canRedo: manager.canRedo });
+  const saveOnce = async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const sent = pending.length;
+      try {
+        const r = await client.command('editor.save', { project: get().project, baseRev: get().rev, origin: 'user' }, stream);
+        set({ rev: r.rev });
+        pending = pending.slice(sent);
+        return true;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : '';
+        if (attempt === 0 && message.includes('stale_rev:')) {
+          try {
+            const remote = await client.query('editor.get', {}, stream);
+            set({ project: rebase(remote.project), rev: remote.rev });
+            continue;
+          } catch {
+            return false;
+          }
+        }
+        return false;
+      }
+    }
+    return false;
+  };
+  const flush = async (): Promise<void> => {
+    if (inFlight) {
+      dirty = true;
+      return;
+    }
+    inFlight = true;
+    set({ saving: true, saveError: null });
+    try {
+      do {
+        dirty = false;
+        if (!(await saveOnce())) {
+          set({ saveError: 'Changes not saved' });
+          dirty = false;
+        }
+      } while (dirty);
+    } finally {
+      inFlight = false;
+      set({ saving: false });
+    }
+  };
+  const applied = (a: { project: EditorProject; patch: ProjectPatch; selection?: readonly string[] }): void => {
+    pending = [...pending, a.patch];
+    set({ project: a.project, ...flags(), ...(a.selection === undefined ? {} : { selectedId: a.selection[0] ?? null }) });
+    void flush();
+  };
   const refetchIfNewer = async (rev: number): Promise<void> => {
     if (rev <= get().rev) return;
     const r = await client.query('editor.get', {}, stream);
@@ -74,6 +143,10 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     currentTime: 0,
     playing: false,
     offers: [],
+    canUndo: false,
+    canRedo: false,
+    saving: false,
+    saveError: null,
     dismissed: new Set<string>(),
     async load() {
       set({ status: 'loading', error: null });
@@ -99,8 +172,28 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       if (!dryRun) {
         set({ offers: r.offers });
         await refetchIfNewer(r.rev);
+        manager.clear();
+        pending = [];
+        set(flags());
       }
       return r.changes;
+    },
+    execute(cmd) {
+      const { fps, currentTime, selectedId } = get();
+      const a = manager.execute(cmd, { fps, currentTime, selectedIds: selectedId === null ? [] : [selectedId] });
+      if (a !== false) applied(a);
+    },
+    undo() {
+      const a = manager.undo();
+      if (a !== null) applied(a);
+    },
+    redo() {
+      const a = manager.redo();
+      if (a !== null) applied(a);
+    },
+    retrySave() {
+      set({ saveError: null });
+      void flush();
     },
     select: (id) => set({ selectedId: id }),
     seek(ticks) {
@@ -113,6 +206,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     setOffers: (offers) => set({ offers }),
     applyRemote(project, rev) {
       const { selectedId, currentTime } = get();
+      if (pending.length > 0) project = rebase(project);
       set({
         project,
         rev,

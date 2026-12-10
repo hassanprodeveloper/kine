@@ -23,6 +23,10 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `services/renderer/resolve.ts` | `preview/resolve.ts` | E1-T04 | picks the active node and its source time; effects, masks, animations dropped |
 | `services/renderer/nodes/{base,root,visual,video,image}-node.ts` | `preview/nodes/*.ts` | E1-T04 | visual params cut to startTime/duration/trimStart; video node holds the Kine `assetId` (no File/url); image node is the type only |
 | `media/{mediabunny,audio,types}.ts` | `playback/decoder.ts` | E1-T04 | not copied: the decoder is new code on mediabunny 1.66.5 (`UrlSource`, `VideoSampleSink`, `AudioBufferSink`); `media/types.ts` unused |
+| `core/managers/commands.ts` | `apps/desktop/src/renderer/editor/commands/manager.ts` | E3-T01b | class and `EditorCore` singleton replaced by a pure `createCommandManager` over a project accessor; history entries hold id-keyed patches, not commands; user stack, redo cleared by a new command and selection restored only for commands that set one kept; ripple and reactors left for E3-T03b |
+| `commands/base-command.ts` | `apps/desktop/src/renderer/editor/commands/types.ts` | E3-T01b | abstract `Command` with execute/undo/redo became `Command.apply(project, ctx) → EditResult \| null`; undo is derived from the patch |
+| `commands/batch-command.ts` | `apps/desktop/src/renderer/editor/commands/manager.ts` (`batchCommand`) | E3-T01b | runs `apply` in order and keeps the latest selection result; one history entry |
+| `commands/timeline/tracks-snapshot.ts` | `apps/desktop/src/renderer/editor/commands/patch.ts` | E3-T01b | whole-track snapshots replaced by `diffProject`/`applyPatch`, keyed by element, track and marker id, so undo keeps engine changes to other ids |
 
 ## Paths per slice
 

@@ -172,3 +172,124 @@ describe('editor store offers and rebuild (E2-T04)', () => {
     expect(f.s.getState().rev).toBe(2);
   });
 });
+
+// E3-T01b: user edits are saved as origin:'user', rebased on stale_rev, and never mix with engine changes.
+describe('editor store edits (E3-T01b, A-E3-4)', () => {
+  const shift = (id: string, by: number) => ({
+    label: `Shift ${id}`,
+    apply: (p: EditorProject) => {
+      const q = structuredClone(p);
+      q.tracks.main.elements.find((e) => e.id === id)!.startTime += by;
+      return { project: q, targets: [id] };
+    },
+  });
+  const startOf = (p: EditorProject, id: string) => p.tracks.main.elements.find((e) => e.id === id)!.startTime;
+  type Save = { project: EditorProject; baseRev: number; origin: string };
+  function edit(opts: { failSaves?: string[]; remote?: () => EditorProject } = {}) {
+    let rev = 1;
+    const fails = [...(opts.failSaves ?? [])];
+    const saves: Save[] = [];
+    const release: Array<() => void> = [];
+    const query = vi.fn(async () => ({ project: opts.remote?.() ?? film(), rev, fps: 24 as const }));
+    const command = vi.fn(async (type: string, payload: unknown) => {
+      if (type !== 'editor.save') return { rev, assembled: false };
+      saves.push(payload as Save);
+      await new Promise<void>((res) => release.push(res));
+      const f = fails.shift();
+      if (f !== undefined) throw new Error(f);
+      return { rev: ++rev };
+    });
+    const go = () => release.shift()?.();
+    return { query, command, saves, go, bump: () => (rev += 1), client: { query, command } as never };
+  }
+  const flushAll = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+
+  it('execute saves with origin user and the current baseRev, and sets history flags', async () => {
+    const f = edit();
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().execute(shift('c2', 1000));
+    expect(startOf(s.getState().project, 'c2')).toBe(51000);
+    expect(s.getState().project.tracks.main.elements[1]!.origin).toBe('user');
+    expect(s.getState().canUndo).toBe(true);
+    expect(f.saves).toHaveLength(1);
+    expect(f.saves[0]).toMatchObject({ baseRev: 1, origin: 'user' });
+    f.go();
+    await flushAll();
+    expect(s.getState().rev).toBe(2);
+    expect(s.getState().saving).toBe(false);
+  });
+  it('two quick executes make at most two saves, the last with the latest project', async () => {
+    const f = edit();
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().execute(shift('c1', 1000));
+    s.getState().execute(shift('c2', 2000));
+    s.getState().execute(shift('c3', 3000));
+    f.go();
+    await flushAll();
+    f.go();
+    await flushAll();
+    expect(f.saves).toHaveLength(2);
+    expect(startOf(f.saves[1]!.project, 'c3')).toBe(103000);
+    expect(f.saves[1]!.baseRev).toBe(2);
+  });
+  it('stale_rev refetches, rebases and retries once; a second failure sets saveError and retrySave clears it', async () => {
+    const f = edit({ failSaves: ['stale_rev: stored 3, got 1', 'boom', 'boom'] });
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().execute(shift('c2', 1000));
+    f.bump();
+    f.go();
+    await flushAll();
+    expect(f.query).toHaveBeenCalledTimes(2);
+    expect(s.getState().rev).toBe(2);
+    f.go();
+    await flushAll();
+    expect(f.saves).toHaveLength(2);
+    expect(f.saves[1]!.baseRev).toBe(2);
+    expect(startOf(f.saves[1]!.project, 'c2')).toBe(51000);
+    expect(s.getState().saveError).toBe('Changes not saved');
+    s.getState().retrySave();
+    expect(s.getState().saveError).toBeNull();
+    f.go();
+    await flushAll();
+    expect(s.getState().saveError).toBe('Changes not saved');
+    s.getState().retrySave();
+    f.go();
+    await flushAll();
+    expect(s.getState().saveError).toBeNull();
+    expect(s.getState().rev).toBeGreaterThan(2);
+  });
+  it('applyRemote never changes canUndo and rebases unsaved patches; undo keeps a remote change to another element', async () => {
+    const f = edit();
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().applyRemote(film(), 1);
+    expect(s.getState().canUndo).toBe(false);
+    s.getState().execute(shift('c1', 1000));
+    f.go();
+    await flushAll();
+    const remote = film();
+    remote.tracks.main.elements.find((e) => e.id === 'c3')!.startTime += 9000;
+    s.getState().applyRemote(remote, 5);
+    expect(s.getState().canUndo).toBe(true);
+    s.getState().undo();
+    expect(startOf(s.getState().project, 'c1')).toBe(0);
+    expect(startOf(s.getState().project, 'c3')).toBe(109000);
+    expect(s.getState().canRedo).toBe(true);
+  });
+  it('a non-dry-run rebuild clears history', async () => {
+    const f = edit();
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().execute(shift('c1', 1000));
+    f.go();
+    await flushAll();
+    f.command.mockImplementation(async () => ({ rev: 1, changed: false, changes: [], offers: [] }) as never);
+    await s.getState().rebuild(true);
+    expect(s.getState().canUndo).toBe(true);
+    await s.getState().rebuild(false);
+    expect(s.getState().canUndo).toBe(false);
+  });
+});

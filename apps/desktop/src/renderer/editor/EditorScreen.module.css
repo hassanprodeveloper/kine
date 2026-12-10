@@ -10,6 +10,9 @@
 }
 
 .toolbar {
+  display: flex; /* the className replaces the kit's, so the row is laid out here: view switch, Undo, Redo, Rebuild */
+  align-items: center;
+  gap: var(--spacing-1);
   padding: var(--spacing-2) var(--spacing-3);
   border-bottom: 1px solid var(--border); /* kine-allow: hairline */
 }

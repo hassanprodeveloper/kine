@@ -5,7 +5,9 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { getKine } from '../kine';
 import { Delayed } from '../app/useDelayedFlag';
-import { Button, Heading, Text, Toolbar } from '../ui/kit';
+import { Redo2, Undo2 } from 'lucide-react';
+import { actionForKey, isTypingTarget, shortcutCaps } from '../canvas/live/keys';
+import { Button, Heading, IconButton, Keyboard, Text, Toolbar, Tooltip, TooltipTrigger } from '../ui/kit';
 import styles from './EditorScreen.module.css';
 import MediaPanel from './panels/MediaPanel';
 import PropertiesPanel from './panels/PropertiesPanel';
@@ -25,6 +27,22 @@ export interface EditorScreenViewProps {
   onRetry(): void;
   /** Escape with focus in the editor clears the selection (E1-T05). */
   onEscape?(): void;
+  /** Undo and Redo in the toolbar and on ⌘/Ctrl+Z (E3-T01b); absent in the loading frame. */
+  history?: { canUndo: boolean; canRedo: boolean; onUndo(): void; onRedo(): void };
+  /** Set when a user edit could not be saved; shows "Changes not saved" with Retry above the timeline. */
+  saveError?: string | null;
+  onRetrySave?(): void;
+}
+
+function HistoryButton({ label, action, icon, disabled, onPress }: { label: string; action: 'undo' | 'redo'; icon: typeof Undo2; disabled: boolean; onPress(): void }) {
+  return (
+    <TooltipTrigger>
+      <IconButton icon={icon} aria-label={label} isDisabled={disabled} onPress={onPress} />
+      <Tooltip>
+        {label} <Keyboard>{shortcutCaps(action).join('')}</Keyboard>
+      </Tooltip>
+    </TooltipTrigger>
+  );
 }
 
 function Panel({ label, className, children }: { label: string; className: string; children?: ReactNode }) {
@@ -36,11 +54,28 @@ function Panel({ label, className, children }: { label: string; className: strin
   );
 }
 
-export function EditorScreenView({ state, toolbarStart, onRetry, onEscape }: EditorScreenViewProps) {
+export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, history, saveError, onRetrySave }: EditorScreenViewProps) {
   const ready = state.kind === 'ready';
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (history === undefined || isTypingTarget(e.target)) return;
+    const action = actionForKey(e.nativeEvent);
+    const ctrlY = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyY';
+    const which = action === 'undo' || action === 'redo' ? action : ctrlY ? 'redo' : null;
+    if (which === null) return;
+    e.preventDefault();
+    if (which === 'undo' ? history.canUndo : history.canRedo) (which === 'undo' ? history.onUndo : history.onRedo)();
+  };
   return (
-    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root} onKeyDownCapture={(e) => e.key === 'Escape' && onEscape?.()}>
-      <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}{ready ? <RebuildDialog /> : null}</Toolbar>
+    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root} onKeyDownCapture={(e) => e.key === 'Escape' && onEscape?.()} onKeyDown={onKeyDown}>
+      <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}
+        {history === undefined ? null : (
+          <>
+            <HistoryButton label="Undo" action="undo" icon={Undo2} disabled={!history.canUndo} onPress={history.onUndo} />
+            <HistoryButton label="Redo" action="redo" icon={Redo2} disabled={!history.canRedo} onPress={history.onRedo} />
+          </>
+        )}
+        {ready ? <RebuildDialog /> : null}
+      </Toolbar>
       <div className={styles.middle}>
         <Panel label="Media" className={styles.media}>{ready ? <MediaPanel /> : <Text className={styles.quiet}>No media yet</Text>}</Panel>
         <Panel label="Preview" className={styles.preview}>{ready ? <PreviewPanel /> : <Text className={styles.quiet}>Nothing to play yet</Text>}</Panel>
@@ -55,7 +90,18 @@ export function EditorScreenView({ state, toolbarStart, onRetry, onEscape }: Edi
           </div>
         </section>
       ) : (
-        <Panel label="Timeline" className={styles.timeline}>{ready ? <><Offers /><TimelinePanel /></> : <Text className={styles.quiet}><Delayed>Loading…</Delayed></Text>}</Panel>
+        <Panel label="Timeline" className={styles.timeline}>{ready ? (
+            <>
+              {saveError ? (
+                <div role="alert" className={styles.alert}>
+                  <Text className={styles.quiet}>Changes not saved</Text>
+                  <Button onPress={() => onRetrySave?.()}>Retry</Button>
+                </div>
+              ) : null}
+              <Offers />
+              <TimelinePanel />
+            </>
+          ) : <Text className={styles.quiet}><Delayed>Loading…</Delayed></Text>}</Panel>
       )}
     </div>
   );
@@ -70,10 +116,17 @@ export default function EditorScreen({ projectId, toolbarStart }: { projectId: s
   // Film events keep the timeline in sync (E2-T03b); the first flush waits for the editor to be ready.
   useEffect(() => (status === 'ready' ? startLiveSync(getKine(), store, projectId) : undefined), [store, projectId, status]);
   const error = useStore(store, (s) => s.error);
+  const canUndo = useStore(store, (s) => s.canUndo);
+  const canRedo = useStore(store, (s) => s.canRedo);
+  const saveError = useStore(store, (s) => s.saveError);
   const state: EditorScreenState = status === 'error' ? { kind: 'error', message: error ?? 'Could not load the editor' } : { kind: status };
   return (
     <EditorStoreProvider store={store}>
-      <EditorScreenView state={state} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)} />
+      <EditorScreenView state={state} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)}
+        history={{ canUndo, canRedo, onUndo: () => store.getState().undo(), onRedo: () => store.getState().redo() }}
+        saveError={saveError}
+        onRetrySave={() => store.getState().retrySave()}
+      />
     </EditorStoreProvider>
   );
 }
