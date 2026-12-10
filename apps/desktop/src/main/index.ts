@@ -15,7 +15,11 @@ import trayTemplate2x from '../../resources/trayTemplate@2x.png?asset';
 import { showNotification } from './notifier';
 import { createTrayController, trayIconKind } from './tray';
 import { brokerPort, broadcastEngineFatal, EngineSupervisor, createRelaunchGate, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
+import { spawn as spawnProcess } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createExportFolderChooser, HostRpcServer, videosFolder } from './host-rpc';
+import { createExportRenderSink, type SinkChild, type SinkWritable } from './export-render';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
@@ -122,6 +126,16 @@ const trayCtl = createTrayController({
   },
 });
 
+// E4-T03b: the render-path sink. Paths and ffmpeg args come only from the engine (host RPC).
+const exportRenderSink = createExportRenderSink({
+  callEngine: (method, params) => hostRpc.call(method as never, params as never),
+  spawn: (cmd, args, opts) => spawnProcess(cmd, args, opts) as unknown as SinkChild,
+  fs: { createWriteStream: (p) => createWriteStream(p) as unknown as SinkWritable, rm: (p) => rm(p, { force: true }) },
+  now: Date.now,
+});
+
+const EXPORT_RENDER_PREFIX = 'kine:export-render:';
+
 const hostRpc = new HostRpcServer(
   { post: (m) => supervisor.post(m), onMessage: (cb) => supervisor.onMessage(cb) },
   {
@@ -160,6 +174,7 @@ const hostRpc = new HostRpcServer(
         e,
       ),
     jobsInFlight: (n) => trayCtl.setCount(n),
+    abortRender: (exportId) => exportRenderSink.abortRender(exportId),
     warn: (m) => console.warn(m),
   },
 );
@@ -202,6 +217,11 @@ function createWindow(): void {
   win.on('move', () => saver.schedule());
   win.on('close', () => saver.flush());
   applySecurityHandlers(win.webContents, devUrl);
+  // E4-T03b: a window close or reload during a render is a renderer abort.
+  win.on('closed', () => exportRenderSink.windowGone());
+  win.webContents.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) exportRenderSink.windowGone();
+  });
   // 03 §6: one port per window, only to the app's own origin; again after every (re)load.
   win.webContents.on('did-finish-load', () => {
     brokerPort(win.webContents, supervisor, devUrl);
@@ -248,6 +268,14 @@ void app.whenReady().then(() => {
     app.relaunch();
     app.exit(0);
   });
+  // E4-T03b: six invoke channels for the renderer's render loop; only app windows may call them.
+  for (const op of ['open', 'writeAudio', 'startVideo', 'writeFrame', 'finish', 'abort'] as const) {
+    ipcMain.handle(`${EXPORT_RENDER_PREFIX}${op}`, async (e, payload: unknown) => {
+      if (BrowserWindow.fromWebContents(e.sender) === null) throw new Error('permission_denied');
+      const r = await exportRenderSink[op](payload);
+      return r ?? null;
+    });
+  }
   createWindow();
 });
 

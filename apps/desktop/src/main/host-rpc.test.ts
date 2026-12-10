@@ -236,3 +236,15 @@ describe('videosFolder (DL-101 (1))', () => {
     expect(videosFolder({ getPath: () => { throw new Error('no'); } })).toBeNull();
   });
 });
+
+describe('preload surface (03 §6, E4-T03b)', () => {
+  it('exposes only the listed keys, and exportRender has exactly the six calls', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../preload/index.ts', import.meta.url), 'utf8');
+    const body = src.slice(src.indexOf("exposeInMainWorld('kine', {"));
+    const top = [...body.matchAll(/^ {2}(?:async )?([A-Za-z]+)(?:\(|:|,)/gm)].map((m) => m[1]);
+    expect(top).toEqual(['post', 'onMessage', 'getPathForFile', 'onPortReset', 'onEngineFatal', 'relaunch', 'exportRender']);
+    const rr = src.slice(src.indexOf('const exportRender = {'), src.indexOf('};', src.indexOf('const exportRender = {')));
+    expect([...rr.matchAll(/^ {2}([A-Za-z]+):/gm)].map((m) => m[1])).toEqual(['open', 'writeAudio', 'startVideo', 'writeFrame', 'finish', 'abort']);
+  });
+});

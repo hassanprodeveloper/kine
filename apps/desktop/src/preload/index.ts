@@ -1,4 +1,4 @@
-// window.kine = { post, onMessage, onPortReset, getPathForFile } and nothing else (03 §6, Q-1-3).
+// window.kine = { post, onMessage, onPortReset, getPathForFile, onEngineFatal, relaunch, exportRender } and nothing else (03 §6, Q-1-3).
 // The engine MessagePort stays inside the preload; messages are relayed through the bridge.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
@@ -6,6 +6,18 @@ const PORT_CHANNEL = 'kine:port';
 const PORT_LOST_CHANNEL = 'kine:port-lost';
 const ENGINE_FATAL_CHANNEL = 'kine:engine-fatal';
 const RELAUNCH_CHANNEL = 'kine:relaunch';
+const EXPORT_RENDER_PREFIX = 'kine:export-render:';
+
+/** E4-T03b (A-E4-4): one invoke per call; each resolves after main wrote the bytes, which is the backpressure. */
+const invokeRender = (op: string, payload: unknown): Promise<unknown> => ipcRenderer.invoke(`${EXPORT_RENDER_PREFIX}${op}`, payload);
+const exportRender = {
+  open: (a: unknown) => invokeRender('open', a),
+  writeAudio: (a: unknown) => invokeRender('writeAudio', a),
+  startVideo: (a: unknown) => invokeRender('startVideo', a),
+  writeFrame: (a: unknown) => invokeRender('writeFrame', a),
+  finish: (a: unknown) => invokeRender('finish', a),
+  abort: (a: unknown) => invokeRender('abort', a),
+};
 
 let port: MessagePort | null = null;
 let everConnected = false;
@@ -75,4 +87,5 @@ contextBridge.exposeInMainWorld('kine', {
   relaunch(): void {
     ipcRenderer.send(RELAUNCH_CHANNEL);
   },
+  exportRender,
 });

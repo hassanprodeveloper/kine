@@ -111,6 +111,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 | Skill zip import | zip-slip, size and file-count caps ([11](11-skills.md#4-skill-manager-settings--skills)) |
 | Project import | open read-only first; validate `project.db` schema version and that every `rel_path` is relative and inside root; reject absolute paths |
 | Media import | copy into project (never reference external paths); probe with ffprobe before accepting |
+| Render-path sink (E4-T03b) | the main-process sink receives only frames and PCM from the renderer; paths and ffmpeg args come only from the engine, and no path is ever echoed (the end message is the last ffmpeg line with path-like tokens masked, at most 300 chars) |
 | Downloads | only from URLs returned by the provider API for that job; HTTPS required |
 
 ## 8. Data honesty (onboarding + README text)
