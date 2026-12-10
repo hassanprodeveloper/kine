@@ -52,6 +52,15 @@ export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fp
       if (el.type === 'placeholder') linkedShots.add(el.shotId);
     }
   const skipClaimed = new Set<number>();
+  // E3-T01a (A-E3-5): a linked video on an overlay track claims its entry; an excluded pair gets no clip, its shot no slot
+  const overlayClaimed = new Set<number>();
+  for (const t of project.tracks.overlay)
+    for (const el of t.elements) {
+      const i = el.type === 'video' && el.source ? entryIdx.get(keyOf(el.source)) : undefined;
+      if (i !== undefined) overlayClaimed.add(i);
+    }
+  const excludedKeys = new Set(project.excluded.map(keyOf));
+  const excludedShots = new Set(project.excluded.map((x) => x.shotId));
 
   // 1. classify the stored main elements
   const items: Item[] = [];
@@ -116,7 +125,7 @@ export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fp
   }
   // stored slots: kept (refreshed), replaced by a clip when the shot got an entry, or removed
   for (const el of slots as Extract<EditorElement, { type: 'placeholder' }>[]) {
-    const ei = film.findIndex((s, i) => s.entry !== undefined && s.entry.shotId === el.shotId && !claimed.has(i));
+    const ei = film.findIndex((s, i) => s.entry !== undefined && s.entry.shotId === el.shotId && !claimed.has(i) && !overlayClaimed.has(i));
     if (ei >= 0) {
       claimed.add(ei);
       const clip = makeClip(film[ei]!.entry!, fps, el.id, el.startTime);
@@ -140,7 +149,7 @@ export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fp
   const inserted = new Set<string>();
   film.forEach((slot, idx) => {
     if (slot.skip) {
-      if (skipClaimed.has(idx) || linkedShots.has(slot.skip.shotId)) return;
+      if (skipClaimed.has(idx) || linkedShots.has(slot.skip.shotId) || excludedShots.has(slot.skip.shotId)) return;
       const id = ['', `-${idx}`].map((x) => `clip-${slot.skip!.shotId}${x}`).find((c) => !used.has(c)) ?? `clip-${slot.skip.shotId}-slot-${idx}`;
       used.add(id);
       const ph = makePlaceholder(slot.skip, fps, id, 0);
@@ -150,7 +159,7 @@ export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fp
       return;
     }
     const e = slot.entry;
-    if (claimed.has(idx)) return;
+    if (claimed.has(idx) || overlayClaimed.has(idx) || excludedKeys.has(keyOf(e))) return;
     let id = `clip-${e.shotId}`;
     if (used.has(id)) id = `clip-${e.shotId}-${e.cardId}`;
     let n = 2;
@@ -265,7 +274,7 @@ export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fp
 // "Rebuild from canvas": the freshly built assembled project, plus the change list against the stored one.
 export function rebuildDiff(project: EditorProject, plan: AssemblyPlan, fps: Fps): { project: EditorProject; changes: EditorSyncChange[] } {
   const built = buildAssembledProject(plan, fps);
-  const next: EditorProject = { ...built, tracks: { ...built.tracks, overlay: project.tracks.overlay, audio: project.tracks.audio } };
+  const next: EditorProject = { ...built, tracks: { ...built.tracks, overlay: project.tracks.overlay, audio: project.tracks.audio }, excluded: [] };
   const oldById = new Map(project.tracks.main.elements.map((e) => [e.id, e]));
   const newById = new Map(next.tracks.main.elements.map((e) => [e.id, e]));
   const changes: EditorSyncChange[] = [];

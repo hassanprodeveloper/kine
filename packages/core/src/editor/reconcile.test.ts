@@ -273,3 +273,46 @@ describe('reconcile (placeholders)', () => {
     expect(r.changes).toEqual([{ kind: 'insert', elementId: 'clip-y', name: 'S001_SH02' }]);
   });
 });
+
+describe('reconcile (exclusions and any-track claims, A-E3-5)', () => {
+  const without = (p: EditorProject, id: string): EditorProject => ({
+    ...p, tracks: { ...p.tracks, main: { ...p.tracks.main, elements: main(p).filter((e) => e.id !== id) } },
+  });
+  const pl = () => plan(entry('x'), entry('y'), entry('z'));
+  it('a deleted auto clip with its pair excluded is not re-inserted, and a second call is idempotent', () => {
+    const p = { ...without(base(), 'clip-y'), excluded: [{ shotId: 'y', cardId: 'c-y' }] };
+    const r = run(p, pl());
+    expect(r.changes.filter((c) => c.kind === 'insert')).toEqual([]);
+    expect(main(r.project).map((e) => e.id)).toEqual(['clip-x', 'clip-z']);
+    expect(r.project.excluded).toEqual(p.excluded);
+    expect(run(r.project, pl()).changes).toEqual([]);
+  });
+  it('the same pair not excluded is inserted', () => {
+    const r = run(without(base(), 'clip-y'), pl());
+    expect(r.changes).toContainEqual({ kind: 'insert', elementId: 'clip-y', name: 'S001_SH01_T01' });
+  });
+  it('a linked clip moved to an overlay track gets no insert, no offer, and stays unchanged', () => {
+    const b = base();
+    const moved = { ...byId(b, 'clip-y'), origin: 'user' as const };
+    const p: EditorProject = {
+      ...without(b, 'clip-y'),
+      tracks: { ...without(b, 'clip-y').tracks, overlay: [{ id: 'overlay-1', name: 'Overlay 1', muted: false, hidden: false, elements: [moved] }] },
+    };
+    const r = run(p, pl());
+    expect(r.changes.filter((c) => c.kind === 'insert')).toEqual([]);
+    expect(r.offers).toEqual([]);
+    expect(r.project.tracks.overlay[0]!.elements[0]).toEqual(moved);
+  });
+  it('an excluded shot whose take goes back to generating gets no slot', () => {
+    const p = { ...without(base(), 'clip-y'), excluded: [{ shotId: 'y', cardId: 'c-y' }] };
+    const r = run(p, planS([entry('x'), entry('z')], skip('y')));
+    expect(r.changes.filter((c) => c.kind === 'insert')).toEqual([]);
+    expect(main(r.project).map((e) => e.id)).toEqual(['clip-x', 'clip-z']);
+  });
+  it('rebuildDiff clears exclusions', () => {
+    const p = { ...without(base(), 'clip-y'), excluded: [{ shotId: 'y', cardId: 'c-y' }] };
+    const d = rebuildDiff(p, pl(), 24);
+    expect(d.project.excluded).toEqual([]);
+    expect(d.changes).toEqual([{ kind: 'insert', elementId: 'clip-y', name: 'S001_SH01_T01' }]);
+  });
+});

@@ -45,18 +45,25 @@ describe('editor store', () => {
     expect(() => checkEditorAssets(db, withVideo('nope'))).toThrow(/asset_not_ready: nope/);
     expect(() => checkEditorAssets(db, withVideo('a1'))).not.toThrow();
   });
-  it('a stored v1 row reads as v2 with identical tracks', () => {
+  it('a stored v1 row reads as v3 with identical tracks and excluded []', () => {
     const p = withVideo('a1');
     db.prepare("INSERT INTO editor_project (id,version,doc_json,rev,updated_at) VALUES ('editor',1,?,1,1)").run(JSON.stringify({ ...p, version: 1 }));
-    expect(readEditorProject(db)).toEqual({ project: { ...p, version: 2 }, rev: 1 });
+    expect(readEditorProject(db)).toEqual({ project: { ...p, version: 3, excluded: [] }, rev: 1 });
+  });
+  it('a stored v2 row reads as v3 with excluded []', () => {
+    const p = withVideo('a1');
+    const v2: Record<string, unknown> = { ...p, version: 2 };
+    delete v2.excluded;
+    db.prepare("INSERT INTO editor_project (id,version,doc_json,rev,updated_at) VALUES ('editor',2,?,1,1)").run(JSON.stringify(v2));
+    expect(readEditorProject(db)).toEqual({ project: { ...p, version: 3, excluded: [] }, rev: 1 });
   });
   it('checkEditorAssets skips placeholders', () => {
     const p = emptyEditorProject();
     p.tracks.main.elements.push({ id: 'ph', type: 'placeholder', name: 'S001_SH01', startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto', shotId: 's', sceneId: 'sc' });
     expect(() => checkEditorAssets(db, p)).not.toThrow();
   });
-  it('a stored version 3 row throws editor_version:', () => {
-    db.prepare("INSERT INTO editor_project (id,version,doc_json,rev,updated_at) VALUES ('editor',3,'{}',1,1)").run();
+  it('a stored version 4 row throws editor_version:', () => {
+    db.prepare("INSERT INTO editor_project (id,version,doc_json,rev,updated_at) VALUES ('editor',4,'{}',1,1)").run();
     expect(() => readEditorProject(db)).toThrow(/editor_version:/);
     expect(() => migrateEditorDoc({}, 0)).toThrow(/editor_version:/);
   });

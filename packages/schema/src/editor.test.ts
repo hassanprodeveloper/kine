@@ -39,8 +39,18 @@ describe("editor project", () => {
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), extra: 1 }).success).toBe(false);
     expect(EditorProjectSchema.safeParse(withMain(clip({ extra: 1 }))).success).toBe(false);
   });
-  it("rejects version 3", () => {
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(false);
+  it("rejects version 4 and parses the v3 literal", () => {
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 4 }).success).toBe(false);
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(true);
+  });
+  it("excluded defaults to [] and refuses a duplicate pair", () => {
+    const rest: Record<string, unknown> = { ...emptyEditorProject() };
+    delete rest.excluded;
+    expect(EditorProjectSchema.parse(rest).excluded).toEqual([]);
+    const r = EditorProjectSchema.safeParse({ ...emptyEditorProject(), excluded: [{ shotId: "s", cardId: "c" }, { shotId: "s", cardId: "c" }] });
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r)).toContain("duplicate excluded s/c");
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), excluded: [{ shotId: "s", cardId: "c" }, { shotId: "s", cardId: "d" }] }).success).toBe(true);
   });
   it("parses a placeholder on main; rejects it on overlay, with origin user, and with a duplicate id", () => {
     const ph = (over: Record<string, unknown> = {}) => ({

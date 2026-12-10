@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { emptyEditorProject } from '@kine/schema';
+import { EditorProjectSchema, emptyEditorProject } from '@kine/schema';
 import type { HandlerCtx } from '../define';
 import { discoverCommands } from '../registry';
 import { query as editorGet } from '../../queries/editor-get';
@@ -153,7 +153,7 @@ describe('editor.sync', () => {
     await assemble.handle(ctx(), {});
     const got = await editorGet.handle(ctx(), {});
     got.project.tracks.main.elements[0]!.origin = 'user';
-    await save.handle(ctx(), { project: got.project, baseRev: got.rev, origin: 'user' });
+    await save.handle(ctx(), { project: EditorProjectSchema.parse(got.project), baseRev: got.rev, origin: 'user' });
     db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at,duration_ms) VALUES ('a1b','video','take','assets/1b.mp4','ready','generated',1,2000)").run();
     db.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES ('t1b','c1',2,'final','{}','ready','a1b',1)").run();
     db.prepare("UPDATE card SET selected_take_id = 't1b' WHERE id = 'c1'").run();
@@ -196,6 +196,22 @@ describe('editor.sync', () => {
     db.prepare('DELETE FROM shot WHERE id = ?').run('sh2');
     const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
     expect(res.changes.map((c) => c.kind)).toEqual(['remove']);
+    expect((await clips()).map((e) => e.id)).toEqual(['clip-sh1']);
+  });
+
+  it('a user-deleted auto clip with its pair excluded stays deleted through sync', async () => {
+    addShot('1');
+    addShot('2');
+    await assemble.handle(ctx(), {});
+    const cur = await editorGet.handle(ctx(), {});
+    const project = {
+      ...cur.project,
+      tracks: { ...cur.project.tracks, main: { ...cur.project.tracks.main, elements: cur.project.tracks.main.elements.filter((e) => e.id !== 'clip-sh2') } },
+      excluded: [{ shotId: 'sh2', cardId: 'c2' }],
+    };
+    await save.handle(ctx(), { project, baseRev: cur.rev, origin: 'user' });
+    const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
+    expect(res.changed).toBe(false);
     expect((await clips()).map((e) => e.id)).toEqual(['clip-sh1']);
   });
 });
