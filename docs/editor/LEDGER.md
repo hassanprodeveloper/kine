@@ -8,7 +8,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E0 | cut: 5 cards; order T01 → {T02 ∥ (T03 → T04)} → T05 (A-E0-2…A-E0-11) | verifier PASS |
 | E1 | cut: 6 cards (T02 split into T02a engine / T02b renderer); order T01 → T02a → T02b → {T03 ∥ T04} → T05 (A-E1-2…A-E1-9) | |
 | E2 | cut: 5 cards (T03 split into T03a engine / T03b renderer); order T01 → T02 → T03a → T03b → T04, all sequential (A-E2-2…A-E2-11) | |
-| E3 | rows listed, not cut | |
+| E3 | cut: 8 cards (T01 split engine/renderer, T02 and T03 split logic/UI); order {T01a ∥ T01b} → T02a → {T02b ∥ T03a} → T03b → T04 → T05 (A-E3-1…A-E3-17; questions A-E3-5, A-E3-16 on defaults) | |
 | E4 | rows listed, not cut | |
 | E5 | rows listed, not cut | |
 | E6 | rows listed, not cut | |
@@ -37,3 +37,11 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E2-T03a | done | kine-builder | kine-reviewer | 61b24e16 | 2 |
 | E2-T03b | done | kine-builder | kine-reviewer | 959125d8 | 1 |
 | E2-T04 | done | kine-builder | kine-reviewer | 902d06cb | 2 |
+| E3-T01a | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T01b | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T02a | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T02b | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T03a | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T03b | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| E3-T05 | todo | kine-builder | kine-reviewer | | 0 |
