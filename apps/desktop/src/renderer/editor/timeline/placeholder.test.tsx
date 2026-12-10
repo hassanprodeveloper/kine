@@ -42,6 +42,6 @@ describe('Placeholder', () => {
     const b = screen.getByRole('button', { name: 'S001_SH02, Generating…, S01 · Ferry' });
     expect(b.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(b);
-    expect(onSelect).toHaveBeenCalledWith('clip-sh');
+    expect(onSelect).toHaveBeenCalledWith('clip-sh', 'replace');
   });
 });

@@ -5,7 +5,7 @@ import { kineStore } from '../../store';
 import { createCommandManager } from '../commands/manager';
 import { applyPatch, type ProjectPatch } from '../commands/patch';
 import type { Command } from '../commands/types';
-import { elementById, projectDuration } from './selectors';
+import { allElements, elementById, projectDuration } from './selectors';
 
 export interface EditorState {
   status: 'loading' | 'ready' | 'error';
@@ -15,7 +15,11 @@ export interface EditorState {
   fps: EditorFps;
   /** Width / height of the preview stage. */
   aspect: number;
+  /** The last id added to the selection, or null (Properties and the offers code read it; A-E3-6). */
   selectedId: string | null;
+  selectedIds: string[];
+  /** Timeline snapping while dragging; session only (A-E3-7). */
+  snapping: boolean;
   /** Ticks. */
   currentTime: number;
   playing: boolean;
@@ -39,7 +43,11 @@ export interface EditorState {
   undo(): void;
   redo(): void;
   retrySave(): void;
-  select(id: string | null): void;
+  /** `replace` selects only `id`; `toggle` adds or removes it; `null` clears (A-E3-6). */
+  select(id: string | null, mode?: 'replace' | 'toggle'): void;
+  /** Every element except placeholders. */
+  selectAll(): void;
+  setSnapping(on: boolean): void;
   seek(ticks: number): void;
   setPlaying(playing: boolean): void;
   /** The playback clock writes the time without snapping (E1-T04). */
@@ -124,7 +132,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
   };
   const applied = (a: { project: EditorProject; patch: ProjectPatch; selection?: readonly string[] }): void => {
     pending = [...pending, a.patch];
-    set({ project: a.project, ...flags(), ...(a.selection === undefined ? {} : { selectedId: a.selection[0] ?? null }) });
+    set({ project: a.project, ...flags(), ...(a.selection === undefined ? {} : { selectedIds: [...a.selection], selectedId: a.selection[a.selection.length - 1] ?? null }) });
     void flush();
   };
   const refetchIfNewer = async (rev: number): Promise<void> => {
@@ -140,6 +148,8 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     fps: 24,
     aspect: projectAspect(projectId),
     selectedId: null,
+    selectedIds: [],
+    snapping: true,
     currentTime: 0,
     playing: false,
     offers: [],
@@ -179,8 +189,8 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       return r.changes;
     },
     execute(cmd) {
-      const { fps, currentTime, selectedId } = get();
-      const a = manager.execute(cmd, { fps, currentTime, selectedIds: selectedId === null ? [] : [selectedId] });
+      const { fps, currentTime, selectedIds } = get();
+      const a = manager.execute(cmd, { fps, currentTime, selectedIds });
       if (a !== false) applied(a);
     },
     undo() {
@@ -195,7 +205,17 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       set({ saveError: null });
       void flush();
     },
-    select: (id) => set({ selectedId: id }),
+    select(id, mode = 'replace') {
+      if (id === null) return set({ selectedId: null, selectedIds: [] });
+      const cur = get().selectedIds;
+      const ids = mode === 'toggle' ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id];
+      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null });
+    },
+    selectAll() {
+      const ids = allElements(get().project).filter((e) => e.type !== 'placeholder').map((e) => e.id);
+      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null });
+    },
+    setSnapping: (snapping) => set({ snapping }),
     seek(ticks) {
       const { project, fps } = get();
       const max = projectDuration(project);
@@ -205,12 +225,14 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     tick: (ticks) => set({ currentTime: ticks }),
     setOffers: (offers) => set({ offers }),
     applyRemote(project, rev) {
-      const { selectedId, currentTime } = get();
+      const { selectedIds, currentTime } = get();
       if (pending.length > 0) project = rebase(project);
+      const kept = selectedIds.filter((id) => elementById(project, id) !== undefined);
       set({
         project,
         rev,
-        selectedId: selectedId !== null && elementById(project, selectedId) !== undefined ? selectedId : null,
+        selectedIds: kept,
+        selectedId: kept[kept.length - 1] ?? null,
         currentTime: Math.min(currentTime, projectDuration(project)),
       });
     },

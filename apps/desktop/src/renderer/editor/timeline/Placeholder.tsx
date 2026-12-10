@@ -33,7 +33,7 @@ export interface PlaceholderProps {
   /** The scene label, or null. */
   scene: string | null;
   selected: boolean;
-  onSelect(id: string): void;
+  onSelect(id: string, mode: 'replace' | 'toggle'): void;
 }
 
 export function Placeholder({ element, left, width, scene, selected, onSelect }: PlaceholderProps) {
@@ -41,12 +41,12 @@ export function Placeholder({ element, left, width, scene, selected, onSelect }:
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onSelect(element.id);
+      onSelect(element.id, e.key === 'Enter' && e.shiftKey ? 'toggle' : 'replace');
     }
   };
   const label = [element.name, status, scene].filter((x): x is string => x !== null).join(', ');
   return (
-    <div role="button" tabIndex={0} aria-pressed={selected} aria-label={label} className={styles.slot} style={{ left, width }} onClick={() => onSelect(element.id)} onKeyDown={key}>
+    <div role="button" tabIndex={0} aria-pressed={selected} aria-label={label} className={styles.slot} data-start={element.startTime} style={{ left, width }} onClick={(e) => onSelect(element.id, e.shiftKey || e.metaKey || e.ctrlKey ? 'toggle' : 'replace')} onKeyDown={key}>
       <Text className={styles.name}>{element.name}</Text>
       <Text className={styles.status}>{status}</Text>
     </div>

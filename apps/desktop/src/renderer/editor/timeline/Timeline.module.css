@@ -136,6 +136,11 @@
   height: var(--space-16);
 }
 
+/* A dragged clip leaves its row; the lane must not clip it (E3-T02b). */
+.lane.track {
+  overflow: visible;
+}
+
 .clip {
   position: absolute;
   top: 0;
@@ -149,6 +154,13 @@
   border-radius: var(--radius-xs);
   cursor: pointer;
   user-select: none;
+}
+
+.clip[data-dragging] {
+  z-index: 4;
+  opacity: 0.85;
+  cursor: grabbing;
+  touch-action: none;
 }
 
 .clip:hover {
@@ -218,4 +230,14 @@
   margin-left: auto;
   color: var(--text-secondary);
   font-size: var(--kit-font-size-sm);
+}
+
+.snapLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 1px;
+  background: var(--brand-mark);
+  pointer-events: none;
 }

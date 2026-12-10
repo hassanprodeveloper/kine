@@ -80,6 +80,8 @@ test('Tab reaches the zoom controls, then the track area, then the clips', async
   await page.keyboard.press('Tab');
   await expect(timeline.getByRole('button', { name: 'Fit' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(timeline.getByRole('button', { name: 'Snapping' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(timeline.getByRole('group', { name: 'Timeline tracks' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(clips(timeline).first()).toBeFocused();

@@ -3,6 +3,7 @@
 import type { EditorElement } from '@kine/schema';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Text } from '../../ui/kit';
+import type { ElementInteraction } from './element-interaction';
 import { loadThumbnails } from '../media/thumbnails';
 import { posterUrl } from '../media/url';
 import styles from './Timeline.module.css';
@@ -22,7 +23,11 @@ export interface TimelineClipProps {
   /** The scene label, or null. */
   scene: string | null;
   selected: boolean;
-  onSelect(id: string): void;
+  /** Keyboard selection; the pointer goes through `interaction` (E3-T02b). */
+  onSelect(id: string, mode: 'replace' | 'toggle'): void;
+  interaction: ElementInteraction;
+  /** The preview translate while this clip is dragged, in px. */
+  drag: { x: number; y: number } | null;
 }
 
 function Filmstrip({ element, projectId, width }: { element: EditorElement; projectId: string; width: number }) {
@@ -62,11 +67,11 @@ function Filmstrip({ element, projectId, width }: { element: EditorElement; proj
   );
 }
 
-export function TimelineClip({ element, projectId, left, width, scene, selected, onSelect }: TimelineClipProps) {
+export function TimelineClip({ element, projectId, left, width, scene, selected, onSelect, interaction, drag }: TimelineClipProps) {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onSelect(element.id);
+      onSelect(element.id, e.key === 'Enter' && e.shiftKey ? 'toggle' : 'replace');
     }
   };
   return (
@@ -75,9 +80,18 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       tabIndex={0}
       aria-pressed={selected}
       aria-label={scene === null ? element.name : `${element.name}, ${scene}`}
+      data-start={element.startTime}
+      data-dragging={drag === null ? undefined : ''}
       className={styles.clip}
-      style={{ left, width }}
-      onClick={() => onSelect(element.id)}
+      style={drag === null ? { left, width } : { left, width, transform: `translate(${drag.x}px, ${drag.y}px)` }}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        interaction.down(e.clientX, e.clientY, element.id, { shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey });
+      }}
+      onPointerMove={(e) => interaction.move(e.clientX, e.clientY)}
+      onPointerUp={() => interaction.up()}
+      onPointerCancel={() => interaction.cancel()}
       onKeyDown={key}
     >
       <Text className={styles.clipName}>{element.name}</Text>

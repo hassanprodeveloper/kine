@@ -91,6 +91,56 @@ describe('editor store (E1-T02b)', () => {
   });
 });
 
+describe('editor store selection (E3-T02b, A-E3-6)', () => {
+  async function ready() {
+    const f = fake(1, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    return s;
+  }
+  it('replace, toggle, selectedId is the last added, null clears', async () => {
+    const s = await ready();
+    s.getState().select('c1');
+    s.getState().select('c3', 'toggle');
+    expect(s.getState().selectedIds).toEqual(['c1', 'c3']);
+    expect(s.getState().selectedId).toBe('c3');
+    s.getState().select('c3', 'toggle');
+    expect(s.getState().selectedIds).toEqual(['c1']);
+    expect(s.getState().selectedId).toBe('c1');
+    s.getState().select('c2');
+    expect(s.getState().selectedIds).toEqual(['c2']);
+    s.getState().select(null);
+    expect(s.getState().selectedIds).toEqual([]);
+    expect(s.getState().selectedId).toBeNull();
+  });
+  it('selectAll skips placeholders; applyRemote drops vanished ids', async () => {
+    const s = await ready();
+    const p = film();
+    p.tracks.main.elements.push({ type: 'placeholder', id: 'ph', name: 'ph', startTime: 150000, duration: 5000, trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto', shotId: 'sh', sceneId: 'sc' });
+    s.setState({ project: p });
+    s.getState().selectAll();
+    expect(s.getState().selectedIds).toEqual(['c1', 'c2', 'c3']);
+    const next = film();
+    next.tracks.main.elements = next.tracks.main.elements.filter((e) => e.id !== 'c2');
+    s.getState().applyRemote(next, 5);
+    expect(s.getState().selectedIds).toEqual(['c1', 'c3']);
+  });
+  it('snapping defaults on and toggles', async () => {
+    const s = await ready();
+    expect(s.getState().snapping).toBe(true);
+    s.getState().setSnapping(false);
+    expect(s.getState().snapping).toBe(false);
+  });
+  it('execute passes the whole selection to the command', async () => {
+    const s = await ready();
+    let seen: readonly string[] = [];
+    s.getState().select('c1');
+    s.getState().select('c2', 'toggle');
+    s.getState().execute({ label: 'x', apply: (_p, ctx) => ((seen = ctx.selectedIds), null) });
+    expect(seen).toEqual(['c1', 'c2']);
+  });
+});
+
 describe('editor store applyRemote (E2-T03b)', () => {
   async function ready() {
     const f = fake(1, false);

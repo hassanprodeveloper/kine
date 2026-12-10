@@ -44,6 +44,14 @@ All paths are under `apps/web/src/` at the pinned commit. Paths only; nothing is
 - `media/mediabunny.ts`, `media/audio.ts`, `media/types.ts`, `media/thumbnail.ts`: decode via mediabunny
 - `wasm/media-time.ts`, `fps/utils.ts`: tick and frame-rate maths
 - `preview/components/preview-viewport.tsx`, `preview/zoom.ts`: preview viewport
+| `timeline/snapping/{types,build,resolve,threshold}.ts` | `apps/desktop/src/renderer/editor/timeline/snapping/{types,build,resolve,threshold}.ts` | E3-T02a | bookmark→marker, keyframe dropped, object params renamed, BASE_PX_PER_SECOND from geometry.ts |
+| `timeline/{playhead-snap-source,element-snap-source}.ts, bookmarks/snap-source.ts` | `.../timeline/snapping/sources.ts` | E3-T02a | merged into one file; bookmarks are Kine markers; tracks come from the editor project |
+| `timeline/placement/{types,compatibility,overlap,main-track,resolve,track-factory}.ts, insert-index.ts` | `.../timeline/placement/*` (insert-index folded into `resolve.ts`) | E3-T02a | track kinds main/overlay/audio; schema rules; ids `overlay-n`/`audio-n`; `apply.ts` not ported |
+| `timeline/group-move/{types,build-group,resolve-move,snap,track-placement}.ts` | `.../timeline/group-move/*` | E3-T02a | ids instead of ElementRef; members sharing a source track share one target track; a target index below 0 plans new overlay tracks at the top, past the last plans audio tracks; frame snap |
+| `commands/timeline/element/move-elements.ts` | `.../timeline/ops/move.ts` | E3-T02a | class command replaced by a pure `Command`; `nudgeCommand` is new |
+| `timeline/controllers/{element-interaction,drag-drop}-controller.ts, drag-utils.ts` | `.../timeline/element-interaction.ts` | E3-T02b | reduced to element moves: a pointer session over a host interface (down, move, up, cancel), 4 px threshold, snap through `snapGroupEdges`, one `moveCommand` on up; resize, external drops and ripple dropped |
+| `timeline/components/snap-indicator.tsx` | `.../timeline/SnapLine.tsx` | E3-T02b | Tailwind classes replaced by a token rule (1 px, `--brand-mark`) |
+| `selection/*` | `.../store/editor-store.ts` (`select`, `selectAll`, `selectedIds`) | E3-T02b | state reduced to an id list with replace/toggle; no scopes or hit testing |
 
 ### E2 Live sync
 - none: reconciler, placeholders and edit protection are Kine-specific (no upstream counterpart)
