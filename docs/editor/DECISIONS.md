@@ -5,3 +5,4 @@
 - 2026-12-09 Owner: use the OpenCut sound library if it is permitted. Parent finding: it is a Freesound API proxy, so Kine calls Freesound itself (vault key, CC0 and CC-BY only, attribution stored); OpenCut's server route is not used.
 - 2026-12-09 Owner: while generation is running the timeline fills and updates itself. Parent ruling in the design: a clip the user has hand-edited is never moved, replaced or deleted by sync.
 - 2026-12-09 Owner (via parent): A-E0-2 approved. E0-T01 may clone the public MIT repo opencut-classic into gitignored out/upstream/ to pin its commit; no other web access for builders.
+- 2026-12-11 Owner: run work in parallel. Parent ruling: E4 runs as lane B beside E3 (lane A, FIXTURE_PORT 5190 for lane B). E4 exports the editor document as the schema defines it; where an E3 row changes the document shape, the later-merging row rebases and re-gates, and the E4 close checks export against the merged E3 model.
