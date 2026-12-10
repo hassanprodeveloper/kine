@@ -319,6 +319,31 @@ export function createStubPort(seed: LiveSeed): StubPort {
           } else reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur?.rev ?? 0, assembled: false } });
           return;
         }
+        // E2-T04: an accepted offer or a rebuild stores the seeded project at rev + 1; a dry run only answers the diff; otherwise the seeded offers.
+        if (m.type === 'editor.sync' && seed.editorOffers !== undefined) {
+          const p = m.payload as { accept?: string[]; rebuild?: boolean; dryRun?: boolean };
+          const cur = seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 as const };
+          const id = p.accept?.[0];
+          const accepted = id === undefined ? undefined : seed.editorAccepted?.[id];
+          if (accepted !== undefined && id !== undefined) {
+            seed.editor = { ...cur, project: accepted, rev: cur.rev + 1 };
+            seed.editorOffers = seed.editorOffers.filter((o) => o.id !== id);
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev + 1, changed: true, changes: [], offers: seed.editorOffers } });
+            return;
+          }
+          if (p.rebuild === true && seed.editorRebuild !== undefined) {
+            if (p.dryRun === true) {
+              reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev, changed: false, changes: seed.editorRebuild.changes, offers: seed.editorOffers } });
+              return;
+            }
+            seed.editor = { ...cur, project: seed.editorRebuild.project, rev: cur.rev + 1 };
+            seed.editorOffers = [];
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev + 1, changed: true, changes: seed.editorRebuild.changes, offers: [] } });
+            return;
+          }
+          reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev, changed: false, changes: [], offers: seed.editorOffers } });
+          return;
+        }
         // E2-T03b (A-E2-10): `editor.sync` stores the next released step at rev + 1, else answers "nothing changed".
         if (m.type === 'editor.sync') {
           const cur = seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 as const };

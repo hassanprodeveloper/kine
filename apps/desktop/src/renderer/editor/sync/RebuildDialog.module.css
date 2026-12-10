@@ -1,0 +1,33 @@
+/* E2-T04: the "Rebuild from canvas?" confirm. Width from the scene-approve confirm (460); the kit Dialog carries the surface. */
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+.confirm.confirm :global(.react-aria-Dialog) {
+  width: auto;
+  background: var(--overlay-background);
+  border: 1px solid var(--overlay-background);
+  border-radius: var(--kit-radius-xl);
+  box-shadow: none;
+  padding: calc(var(--spacing-10) - 1px); /* kine-allow: hairline, border compensation */
+}
+
+.list {
+  margin: 0;
+  padding: 0 0 0 var(--spacing-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* The wrapper only gives focus a way back to the button; it takes no space. */
+.trigger {
+  display: contents;
+}

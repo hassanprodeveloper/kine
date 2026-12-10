@@ -1,5 +1,5 @@
 // The editor store (E1-T02b): one vanilla zustand store per editor screen (pattern `R/store/index.ts`).
-import { emptyEditorProject, snapToFrame, type EditorFps, type EditorProject, type EditorSyncOffer, type KineClient } from '@kine/schema';
+import { emptyEditorProject, snapToFrame, type EditorFps, type EditorProject, type EditorSyncChange, type EditorSyncOffer, type KineClient } from '@kine/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { kineStore } from '../../store';
 import { elementById, projectDuration } from './selectors';
@@ -18,7 +18,14 @@ export interface EditorState {
   playing: boolean;
   /** Changes `editor.sync` offered for clips the user edited (E2-T03b); the offers UI is E2-T04. */
   offers: EditorSyncOffer[];
+  /** Offer ids dismissed in this editor session (E2-T04, A-E2-11). */
+  dismissed: Set<string>;
   load(): Promise<void>;
+  dismissOffer(id: string): void;
+  /** `editor.sync {accept:[id]}`, then the new offers; a higher rev is refetched and applied (E2-T04). */
+  acceptOffer(id: string): Promise<void>;
+  /** "Rebuild from canvas" (E2-T04): a dry run only lists the changes and never refetches; the real run replaces the timeline. */
+  rebuild(dryRun: boolean): Promise<EditorSyncChange[]>;
   select(id: string | null): void;
   seek(ticks: number): void;
   setPlaying(playing: boolean): void;
@@ -50,7 +57,13 @@ function projectAspect(projectId: string): number {
 
 export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>, projectId: string): EditorStore {
   const stream = `project:${projectId}` as const;
-  return createStore<EditorState>((set, get) => ({
+  return createStore<EditorState>((set, get) => {
+  const refetchIfNewer = async (rev: number): Promise<void> => {
+    if (rev <= get().rev) return;
+    const r = await client.query('editor.get', {}, stream);
+    if (r.rev > get().rev) get().applyRemote(r.project, r.rev);
+  };
+  return {
     status: 'loading',
     error: null,
     project: emptyEditorProject(),
@@ -61,6 +74,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     currentTime: 0,
     playing: false,
     offers: [],
+    dismissed: new Set<string>(),
     async load() {
       set({ status: 'loading', error: null });
       try {
@@ -73,6 +87,20 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       } catch (e) {
         set({ status: 'error', error: e instanceof Error ? e.message : 'Could not load the editor' });
       }
+    },
+    dismissOffer: (id) => set({ dismissed: new Set(get().dismissed).add(id) }),
+    async acceptOffer(id) {
+      const r = await client.command('editor.sync', { accept: [id] }, stream);
+      set({ offers: r.offers });
+      await refetchIfNewer(r.rev);
+    },
+    async rebuild(dryRun) {
+      const r = await client.command('editor.sync', { rebuild: true, dryRun }, stream);
+      if (!dryRun) {
+        set({ offers: r.offers });
+        await refetchIfNewer(r.rev);
+      }
+      return r.changes;
     },
     select: (id) => set({ selectedId: id }),
     seek(ticks) {
@@ -92,5 +120,6 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
         currentTime: Math.min(currentTime, projectDuration(project)),
       });
     },
-  }));
+  };
+  });
 }

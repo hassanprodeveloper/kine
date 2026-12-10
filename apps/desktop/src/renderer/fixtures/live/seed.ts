@@ -2,7 +2,7 @@
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
-import type { CatalogModelsResult, EditorProject, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, EditorProject, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -38,6 +38,12 @@ export interface LiveSeed {
   editorAssembled?: EditorProject;
   /** E2-T03b (A-E2-10): what the engine does while the editor is open. `StubPort.step()` sends the next step's events as one frame; the next `editor.sync` stores its project. */
   editorSyncSteps?: { events: { type: string; entityId: string; data: unknown }[]; project: EditorProject }[];
+  /** E2-T04: the offers `editor.sync` answers while none is accepted. */
+  editorOffers?: EditorSyncOffer[];
+  /** E2-T04: offer id → the project stored (at rev + 1) when that offer is accepted. */
+  editorAccepted?: Record<string, EditorProject>;
+  /** E2-T04: the "Rebuild from canvas" dry-run changes, and the project a real rebuild stores. */
+  editorRebuild?: { changes: EditorSyncChange[]; project: EditorProject };
   ui?: { view?: 'canvas' | 'list' | 'editor'; approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
@@ -612,6 +618,42 @@ function editorSyncSeed(base: LiveSeed): LiveSeed {
   const project1 = swap(generating.editorAssembled!, first, name1);
   const project2 = swap(project1, second, name2);
   return { ...generating, editorSyncSteps: [{ events, project: project1 }, { events: [{ type: 'shot.upserted', entityId: second.shotId, data: {} }], project: project2 }] };
+}
+
+/**
+ * E2-T04: `editor-film` with clips 2 and 3 edited (`origin:'user'`, clip 2 trimmed). One swap offer for clip 2, one remove offer for clip 3;
+ * accepting the swap stores a project whose clip 2 carries the new take name; a rebuild replaces clip 2 and removes clip 3 (A-E2-11).
+ */
+function editorOffersSeed(base: LiveSeed): LiveSeed {
+  const film = editorFilmSeed(base);
+  const start = film.editorAssembled!;
+  const els = start.tracks.main.elements;
+  const two = els[1];
+  const three = els[2];
+  if (two?.type !== 'video' || three?.type !== 'video') throw new Error('live seed: editor-offers needs three video clips');
+  const edited = (e: typeof two, extra: Partial<typeof two> = {}): typeof two => ({ ...e, origin: 'user', ...extra });
+  const withEls = (list: typeof els): EditorProject => ({ ...start, tracks: { ...start.tracks, main: { ...start.tracks.main, elements: list } } });
+  const trimmed = edited(two, { trimStart: TICKS_PER_SECOND / 4 });
+  const editedProject = withEls(els.map((e) => (e.id === two.id ? trimmed : e.id === three.id ? edited(three) : e)));
+  const newName = `${two.name.replace(/_T\d+$/, '')}_T02`;
+  const accepted = withEls(editedProject.tracks.main.elements.map((e) => (e.id === two.id ? { ...trimmed, name: newName } : e)));
+  const rebuilt = withEls(els.map((e) => (e.id === two.id ? { ...e, name: `${newName}` } : e)).filter((e) => e.id !== three.id));
+  return {
+    ...film,
+    editor: { project: editedProject, rev: 1, fps: 24 },
+    editorOffers: [
+      { id: `swap-${two.id}`, kind: 'swap', elementId: two.id, name: two.name, newName },
+      { id: `remove-${three.id}`, kind: 'remove', elementId: three.id, name: three.name, newName: null },
+    ],
+    editorAccepted: { [`swap-${two.id}`]: accepted },
+    editorRebuild: {
+      changes: [
+        { kind: 'replace', elementId: two.id, name: two.name },
+        { kind: 'remove', elementId: three.id, name: three.name },
+      ],
+      project: rebuilt,
+    },
+  };
 }
 
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
@@ -1210,6 +1252,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-generating': editorGeneratingSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E2-T03b: `editor-generating` plus two engine steps the spec releases with `__kineFixtureEditorStep()`.
   'editor-sync': editorSyncSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // E2-T04: `editor-film` with edited clips, two offers (swap, remove) and a rebuild diff.
+  'editor-offers': editorOffersSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

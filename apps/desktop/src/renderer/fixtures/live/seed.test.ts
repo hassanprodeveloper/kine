@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'editor-generating', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'editor-generating', 'editor-offers', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -761,5 +761,22 @@ describe('editor-sync seed (E2-T03b)', () => {
     const slots = (p: typeof start) => p.tracks.main.elements.filter((e) => e.type === 'placeholder').length;
     expect(slots(one!.project)).toBe(slots(start) - 1);
     expect(slots(two!.project)).toBe(slots(start) - 2);
+  });
+});
+
+describe('editor-offers seed (E2-T04)', () => {
+  const seed = LIVE_SEEDS['editor-offers']!;
+  it('every project parses; clips 2 and 3 are user-edited', () => {
+    const cur = EditorProjectSchema.parse(seed.editor!.project);
+    expect(cur.tracks.main.elements.slice(1, 3).map((e) => e.origin)).toEqual(['user', 'user']);
+    for (const p of Object.values(seed.editorAccepted!)) EditorProjectSchema.parse(p);
+    EditorProjectSchema.parse(seed.editorRebuild!.project);
+    EditorProjectSchema.parse(seed.editorAssembled);
+  });
+  it('has a swap offer for clip 2 and a remove offer for clip 3, and the diff names them', () => {
+    const els = seed.editor!.project.tracks.main.elements;
+    expect(seed.editorOffers!.map((o) => [o.kind, o.elementId])).toEqual([['swap', els[1]!.id], ['remove', els[2]!.id]]);
+    expect(seed.editorRebuild!.changes.map((c) => [c.kind, c.elementId])).toEqual([['replace', els[1]!.id], ['remove', els[2]!.id]]);
+    expect(seed.editorAccepted![seed.editorOffers![0]!.id]!.tracks.main.elements[1]!.name).toBe(seed.editorOffers![0]!.newName);
   });
 });

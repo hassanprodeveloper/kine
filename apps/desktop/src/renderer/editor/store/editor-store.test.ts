@@ -128,3 +128,47 @@ describe('editor store applyRemote (E2-T03b)', () => {
     expect(s.getState().offers).toHaveLength(1);
   });
 });
+
+describe('editor store offers and rebuild (E2-T04)', () => {
+  const offer = (id: string) => ({ id, kind: 'remove' as const, elementId: 'c1', name: 'c1', newName: null });
+  function synced(resultRev: number, storedRev: number) {
+    const query = vi.fn(async () => ({ project: film(), rev: storedRev, fps: 24 as const }));
+    const command = vi.fn(async () => ({ rev: resultRev, changed: resultRev > 1, changes: [{ kind: 'replace' as const, elementId: 'c2', name: 'c2' }], offers: [offer('o2')] }));
+    const s = createEditorStore({ query, command } as never, 'p1');
+    s.setState({ status: 'ready', rev: 1, offers: [offer('o1'), offer('o2')] });
+    return { s, query, command };
+  }
+  it('accept sends accept:[id], stores the offers and refetches on a higher rev', async () => {
+    const f = synced(2, 2);
+    await f.s.getState().acceptOffer('o1');
+    expect(f.command).toHaveBeenCalledWith('editor.sync', { accept: ['o1'] }, 'project:p1');
+    expect(f.s.getState().offers.map((o) => o.id)).toEqual(['o2']);
+    expect(f.query).toHaveBeenCalledTimes(1);
+    expect(f.s.getState().rev).toBe(2);
+  });
+  it('accept does not refetch at the same rev', async () => {
+    const f = synced(1, 1);
+    await f.s.getState().acceptOffer('o1');
+    expect(f.query).not.toHaveBeenCalled();
+  });
+  it('dismiss hides only that id', () => {
+    const f = synced(1, 1);
+    f.s.getState().dismissOffer('o1');
+    expect([...f.s.getState().dismissed]).toEqual(['o1']);
+  });
+  it('rebuild dry-run returns the changes and never refetches or stores offers', async () => {
+    const f = synced(2, 2);
+    const changes = await f.s.getState().rebuild(true);
+    expect(f.command).toHaveBeenCalledWith('editor.sync', { rebuild: true, dryRun: true }, 'project:p1');
+    expect(changes).toHaveLength(1);
+    expect(f.query).not.toHaveBeenCalled();
+    expect(f.s.getState().rev).toBe(1);
+    expect(f.s.getState().offers).toHaveLength(2);
+  });
+  it('rebuild refetches and applies on a higher rev', async () => {
+    const f = synced(2, 2);
+    await f.s.getState().rebuild(false);
+    expect(f.query).toHaveBeenCalledTimes(1);
+    expect(f.s.getState().rev).toBe(2);
+  });
+});

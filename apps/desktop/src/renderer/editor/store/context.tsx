@@ -13,3 +13,9 @@ export function useEditor<T>(selector: (s: EditorState) => T): T {
   if (store === null) throw new Error('useEditor outside EditorStoreProvider');
   return useStore(store, selector);
 }
+
+export function useEditorStore(): EditorStore {
+  const store = useContext(Ctx);
+  if (store === null) throw new Error('useEditorStore outside EditorStoreProvider');
+  return store;
+}

@@ -12,6 +12,8 @@ import PropertiesPanel from './panels/PropertiesPanel';
 import PreviewPanel from './preview/PreviewPanel';
 import { EditorStoreProvider } from './store/context';
 import { createEditorStore } from './store/editor-store';
+import Offers from './sync/Offers';
+import RebuildDialog from './sync/RebuildDialog';
 import { startLiveSync } from './sync/live-sync';
 import TimelinePanel from './timeline/TimelinePanel';
 
@@ -38,7 +40,7 @@ export function EditorScreenView({ state, toolbarStart, onRetry, onEscape }: Edi
   const ready = state.kind === 'ready';
   return (
     <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root} onKeyDownCapture={(e) => e.key === 'Escape' && onEscape?.()}>
-      <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}</Toolbar>
+      <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}{ready ? <RebuildDialog /> : null}</Toolbar>
       <div className={styles.middle}>
         <Panel label="Media" className={styles.media}>{ready ? <MediaPanel /> : <Text className={styles.quiet}>No media yet</Text>}</Panel>
         <Panel label="Preview" className={styles.preview}>{ready ? <PreviewPanel /> : <Text className={styles.quiet}>Nothing to play yet</Text>}</Panel>
@@ -53,7 +55,7 @@ export function EditorScreenView({ state, toolbarStart, onRetry, onEscape }: Edi
           </div>
         </section>
       ) : (
-        <Panel label="Timeline" className={styles.timeline}>{ready ? <TimelinePanel /> : <Text className={styles.quiet}><Delayed>Loading…</Delayed></Text>}</Panel>
+        <Panel label="Timeline" className={styles.timeline}>{ready ? <><Offers /><TimelinePanel /></> : <Text className={styles.quiet}><Delayed>Loading…</Delayed></Text>}</Panel>
       )}
     </div>
   );
