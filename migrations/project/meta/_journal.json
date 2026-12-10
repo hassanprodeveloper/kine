@@ -176,6 +176,13 @@
       "when": 1796824002509,
       "tag": "0024_marvelous_sunfire",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796944492746,
+      "tag": "0025_opposite_doorman",
+      "breakpoints": true
     }
   ]
 }

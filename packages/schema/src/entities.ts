@@ -534,7 +534,7 @@ export const IssueRowSchema = z.strictObject({
 export type IssueRow = z.output<typeof IssueRowSchema>;
 
 /** DL-101 (3): export job row. `out_dir` is the picked destination (NULL until delivery), `tmp_rel_path` the render folder under the film root. */
-export const EXPORT_KINDS = ["clips", "edl", "fcpxml"] as const;
+export const EXPORT_KINDS = ["clips", "edl", "fcpxml", "editor"] as const;
 export const ExportKindSchema = z.enum(EXPORT_KINDS);
 export const EXPORT_STATES = ["queued", "running", "done", "failed", "cancelled"] as const;
 export const ExportStateSchema = z.enum(EXPORT_STATES);

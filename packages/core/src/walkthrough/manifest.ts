@@ -51,7 +51,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
   { stage: 'edits', operations: ['editor.save', 'editor.assemble', 'editor.sync', 'idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'filmContext.update', 'filmContext.update', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'look.lock', 'look.setCrops', 'sheet.revise', 'take.contentRewrite', 'lesson.promoteToApp', 'scene.recheckFixRound', 'node.retry', 'shot.updateMany', 'card.createKeyframe', 'scene.resume', 'shot.setLook'], queries: ['film.context', 'editor.get'] },
   {
     stage: 'exports',
-    operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
+    operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery', 'export.editor'],
     queries: [],
   },
   { stage: 'close', operations: ['project.close'], queries: ['project.stages'] },

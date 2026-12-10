@@ -8,6 +8,9 @@ import type { HandlerCtx } from '../define';
 import { discoverCommands } from '../registry';
 import { command as cancel, meta as cancelMeta } from './cancel';
 import { command as retry, meta as retryMeta } from './retry-delivery';
+import { emptyEditorProject, type EditorElement } from '@kine/schema';
+import { writeEditorProject } from '../../editor/store';
+import { command as editor, meta as editorMeta } from './editor';
 import { command as takes, meta as takesMeta } from './takes';
 import { command as timeline, meta as timelineMeta } from './timeline';
 
@@ -45,8 +48,8 @@ const jobs = () => rig.open.tx((tx) => tx.sqlite.prepare('SELECT * FROM export_j
 describe('export commands', () => {
   it('are discovered on the project stream with meta safe / none / reversible', () => {
     const all = discoverCommands();
-    for (const t of ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery']) expect(all.get(t)?.stream).toBe('project');
-    for (const m of [takesMeta, timelineMeta, cancelMeta, retryMeta]) expect(m).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    for (const t of ['export.editor', 'export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery']) expect(all.get(t)?.stream).toBe('project');
+    for (const m of [editorMeta, takesMeta, timelineMeta, cancelMeta, retryMeta]) expect(m).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
   });
 
   it('export.takes creates the queued row first, then starts the job', async () => {
@@ -98,5 +101,38 @@ describe('export commands', () => {
     await cancel.handle(ctx(), { exportId });
     expect(cancelled).toEqual([exportId]);
     await expect(async () => cancel.handle(ctx(), { exportId: 'nope' })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+  });
+
+  describe('export.editor', () => {
+    const el = (type: 'video' | 'text', id: string): EditorElement =>
+      (type === 'video'
+        ? { id, type, name: '', assetId: 'a-x', muted: false, source: null, startTime: 0, duration: 120_000, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' }
+        : { id, type, name: '', content: 'x', startTime: 0, duration: 120_000, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' }) as EditorElement;
+    const save = (main: EditorElement[], overlay: EditorElement[] = []) => {
+      const d = emptyEditorProject();
+      d.tracks.main.elements = main;
+      if (overlay.length > 0) d.tracks.overlay = [{ id: 'o', name: 'o', muted: false, hidden: false, elements: overlay }];
+      rig.open.tx((tx) => void writeEditorProject(tx.sqlite, d, 0, 1));
+    };
+
+    it('refuses an empty timeline and writes no row', async () => {
+      await expect(async () => editor.handle(ctx(), { format: 'mp4_h264' })).rejects.toMatchObject({ kine: { code: 'invalid_request', message: expect.stringMatching(/^empty_timeline:/) } });
+      expect(jobs()).toEqual([]);
+      expect(started).toEqual([]);
+    });
+
+    it('a cut-only document makes an editor row on the fast path, node-first', async () => {
+      save([el('video', 'v1')]);
+      const r = await editor.handle(ctx(), { format: 'mp4_h264', destination: '/pick' });
+      expect(r.path).toBe('fast');
+      expect(jobs()[0]).toMatchObject({ id: r.exportId, kind: 'editor', state: 'queued', out_dir: '/pick' });
+      expect(JSON.parse(jobs()[0]!['params_json'] as string)).toEqual({ format: 'mp4_h264', path: 'fast', sidecars: false });
+      expect(started).toEqual([`${r.exportId}:queued`]);
+    });
+
+    it('an overlay text takes the render path', async () => {
+      save([el('video', 'v1')], [el('text', 't1')]);
+      expect((await editor.handle(ctx(), { format: 'mov_prores_422' })).path).toBe('render');
+    });
   });
 });

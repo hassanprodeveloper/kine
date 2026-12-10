@@ -247,6 +247,7 @@ Commands:
 - `export.timeline`
 - `export.cancel`
 - `export.retryDelivery`
+- `export.editor`
 
 ## close
 

@@ -651,6 +651,12 @@ describe('walkthrough (DM-11)', () => {
     expect(job(edl.exportId)[0]!.state).toBe('failed');
   });
 
+  it('exports: export.editor on the assembled timeline queues an editor job (no ffmpeg runs)', async () => {
+    const res = await rig.ok<{ exportId: string; path: string }>('export.editor', { format: 'mp4_h264', destination: join(rig.open.root, 'tmp') });
+    expect(['fast', 'render']).toContain(res.path);
+    expect(rows<{ kind: string; state: string }>('SELECT kind, state FROM export_job WHERE id = ?', res.exportId)).toEqual([{ kind: 'editor', state: 'queued' }]);
+  });
+
   it('close: the film closes and nothing was sent anywhere', async () => {
     await rig.okApp('project.close', { id: rig.projectId });
     await expect(rig.query('project.stages')).rejects.toThrow();

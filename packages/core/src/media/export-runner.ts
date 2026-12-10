@@ -3,6 +3,9 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ExportScope, KineError } from '@kine/schema';
+import { planEditorExport } from '../editor/export-plan';
+import { projectFps, readEditorProject } from '../editor/store';
+import { renderEditorFast } from './editor-export';
 import { KineErrorException, kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import { deliverExport, type DeliverDeps } from '../storage/deliver';
@@ -42,22 +45,26 @@ export interface ExportRunner {
 
 interface JobRow {
   id: string;
-  kind: 'clips' | 'edl' | 'fcpxml';
+  kind: 'clips' | 'edl' | 'fcpxml' | 'editor';
   params_json: string;
   state: string;
   tmp_rel_path: string;
   out_dir: string | null;
 }
 interface Params {
-  scope: ExportScope;
+  /** Absent on `editor` jobs. */
+  scope?: ExportScope;
   format: ExportFormat | 'edl' | 'fcpxml';
+  /** `editor` jobs: the path the command chose; the run re-plans and fails when it changed (A-E4-2). */
+  path?: 'fast' | 'render';
   skipped?: ScopeSkip[];
   /** Write the SRT, cue list and credits beside the video (default true; V16-T06). Timeline-only jobs never do. */
   sidecars?: boolean;
 }
 
 /** Scope word in the delivered folder name (A-V16-T09-1). */
-const scopeWord = (scope: ExportScope): string => (scope.kind === 'project' ? 'all' : scope.kind);
+const scopeWord = (scope: ExportScope | undefined): string => (scope === undefined ? 'edit' : scope.kind === 'project' ? 'all' : scope.kind);
+const projectBase = (name: string): string => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_') || 'film';
 const pad = (n: number, w: number): string => String(n).padStart(w, '0');
 /** Timeline clips are the takes' own files copied under the 10 §3 name (A-V16-T08-1). */
 const TIMELINE_CLIP_FORMAT: ExportFormat = 'mp4_h264';
@@ -161,11 +168,43 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       merged.items.sort((a, b) => a.start - b.start);
       return { name: (tx.sqlite.prepare('SELECT name FROM project').get() as { name: string }).name, tl: merged, ledger: readCreditsLedger(tx.sqlite) };
     });
-    const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_') || 'film';
+    const base = projectBase(name);
     const srt = writeSrt(tl);
     if (srt !== null) writeFileSync(join(tmpAbs, `${base}.srt`), srt);
     writeFileSync(join(tmpAbs, `${base}_cues.csv`), writeCueList(tl));
     writeFileSync(join(tmpAbs, `${base}_credits.txt`), writeCreditsText(name, ledger));
+  }
+
+  /** `editor` job (A-E4-2/3): re-read the document, re-plan, cut and join. Returns 1 (one file). */
+  async function runEditor(job: JobRow, params: Params, tmpAbs: string, signal: AbortSignal, setLast: (p: number) => void, getLast: () => number): Promise<number> {
+    const { project: doc, fps, name, assets } = project.tx((tx) => {
+      const d = readEditorProject(tx.sqlite).project;
+      const rows = tx.sqlite.prepare("SELECT id, rel_path FROM asset WHERE state = 'ready'").all() as { id: string; rel_path: string }[];
+      return { project: d, fps: projectFps(tx.sqlite), name: (tx.sqlite.prepare('SELECT name FROM project').get() as { name: string }).name, assets: new Map(rows.map((r) => [r.id, r.rel_path])) };
+    });
+    const plan = planEditorExport(doc, fps);
+    if (plan.segments.length === 0 && plan.durationTicks === 0) throw kineError('invalid_request', 'timeline_changed: the timeline is empty now');
+    if (plan.path !== params.path) throw kineError('invalid_request', `timeline_changed: the export path is now ${plan.path}`);
+    if (plan.path === 'render') throw kineError('invalid_request', 'Render path arrives in E4-T03');
+    mkdirSync(project.root, { recursive: true });
+    if (diskLevel(await freeBytes(project.root)) === 'pause') throw kineError('disk_full', 'Not enough free disk space to export');
+    rmSync(tmpAbs, { recursive: true, force: true });
+    mkdirSync(tmpAbs, { recursive: true });
+    const total = plan.segments.length + 1;
+    const tick = (done: number, frac: number): void => {
+      const pct = Math.min(99, Math.floor(((done + frac) / total) * 100));
+      if (pct <= getLast()) return;
+      setLast(pct);
+      project.events.emitVolatile('export.progress', job.id, { exportId: job.id, pct });
+      if (frac === 0) update(job.id, { state: 'running', progress: pct });
+    };
+    const assetAbs = (assetId: string): string => {
+      const rel = assets.get(assetId);
+      if (rel === undefined) throw kineError('invalid_request', `timeline_changed: asset ${assetId} is not ready`);
+      return join(project.root, rel);
+    };
+    await renderEditorFast({ runner, platform: deps.platform, assetAbs, base: projectBase(name) }, plan, fps, tmpAbs, params.format as ExportFormat, signal, tick);
+    return 1;
   }
 
   async function run(id: string, ac: AbortController): Promise<void> {
@@ -177,7 +216,13 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     const params = JSON.parse(job.params_json) as Params;
     try {
       update(id, { state: 'running', progress: 0 });
-      const { entries, skipped } = project.tx((tx) => selectedTakes(tx.sqlite, params.scope));
+      if (job.kind === 'editor') {
+        count = await runEditor(job, params, tmpAbs, ac.signal, (p) => (last = p), () => last);
+        if (ac.signal.aborted) throw new Error('aborted');
+        await deliver(job, params, count, last);
+        return;
+      }
+      const { entries, skipped } = project.tx((tx) => selectedTakes(tx.sqlite, params.scope as ExportScope));
       params.skipped = skipped;
       if (entries.length === 0) throw kineError('invalid_request', 'No selected takes in this scope to export');
       mkdirSync(project.root, { recursive: true });
@@ -237,12 +282,13 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       project.events.emitVolatile('export.progress', id, { exportId: id, pct: 100 });
       update(id, { state: 'done', progress: 100, outRel: path, params });
       if (job.kind === 'clips') refreshManifest();
+      const body = job.kind === 'editor' ? 'Film exported' : `${count} clip${count === 1 ? '' : 's'} exported`;
       project.tx(() =>
         project.events.emit([
           {
             type: 'notification.raised',
             entityId: id,
-            data: { kind: 'export_done', title: 'Export finished', body: `${count} clip${count === 1 ? '' : 's'} exported`, target: { projectId: project.id } },
+            data: { kind: 'export_done', title: 'Export finished', body, target: { projectId: project.id } },
           },
         ]),
       );
@@ -265,7 +311,7 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       const job = read(jobId);
       if (!job || job.state !== 'failed' || !existsSync(join(project.root, job.tmp_rel_path))) return;
       const params = JSON.parse(job.params_json) as Params;
-      const count = project.tx((tx) => selectedTakes(tx.sqlite, params.scope).entries.length);
+      const count = job.kind === 'editor' || params.scope === undefined ? 1 : project.tx((tx) => selectedTakes(tx.sqlite, params.scope!).entries.length);
       update(jobId, { state: 'running', progress: 99 });
       await deliver(job, params, count, 99);
     },

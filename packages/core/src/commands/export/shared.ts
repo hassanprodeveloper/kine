@@ -5,7 +5,7 @@ import { kineError } from '../../errors';
 import type { HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
-export function createExportJob(ctx: HandlerCtx, kind: 'clips' | 'edl' | 'fcpxml', params: { scope: ExportScope; format: string }, destination?: string): { exportId: string } {
+export function createExportJob(ctx: HandlerCtx, kind: 'clips' | 'edl' | 'fcpxml' | 'editor', params: { scope: ExportScope; format: string } | { format: string; path: 'fast' | 'render'; sidecars: false }, destination?: string): { exportId: string } {
   const open = openUnlockedProject(ctx);
   const media = ctx.engine.get('media');
   const exporter = ctx.engine.get('mediaExport');

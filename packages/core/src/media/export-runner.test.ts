@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Event } from '@kine/schema';
+import { emptyEditorProject, type EditorElement } from '@kine/schema';
+import { writeEditorProject } from '../editor/store';
 import { createExportRunner } from './export-runner';
 import { makeRig, type Rig } from './export-test-rig';
 import { exportArgs, exportClipName } from './export';
@@ -23,7 +25,7 @@ beforeEach(() => {
 afterEach(() => rig.dispose());
 
 const dest = () => join(rig.dir, 'out');
-const job = (kind: 'clips' | 'edl' | 'fcpxml', params: unknown, id = 'e1', outDir: string | null = dest()) => {
+const job = (kind: 'clips' | 'edl' | 'fcpxml' | 'editor', params: unknown, id = 'e1', outDir: string | null = dest()) => {
   if (outDir !== null) mkdirSync(outDir, { recursive: true });
   rig.open.tx((tx) => void tx.sqlite.prepare("INSERT INTO export_job (id,kind,params_json,state,progress,out_dir,tmp_rel_path,created_at,updated_at) VALUES (?,?,?,'queued',0,?,?,1,1)").run(id, kind, JSON.stringify(params), outDir, `tmp/export-${id}`));
 };
@@ -212,6 +214,101 @@ describe('export runner (stubbed ffmpeg)', () => {
     const edl = readFileSync(join(tmp, 'Film.edl'), 'utf8');
     expect(edl).toContain('* FROM CLIP NAME: S001_SH01_T01.mp4');
     expect(edl).toContain('S0010101');
+  });
+});
+
+const T = 120_000;
+const vidEl = (id: string, assetId: string, startTime: number, duration: number, trimStart = 0): EditorElement => ({
+  id, type: 'video', name: '', assetId, muted: false, source: null, startTime, duration, trimStart, trimEnd: 0, hidden: false, origin: 'user',
+});
+/** Writes the film's editor document: main track elements, plus optionally an overlay text (render path). */
+function setDoc(main: EditorElement[], text = false): void {
+  const d = emptyEditorProject();
+  d.tracks.main.elements = main;
+  if (text) d.tracks.overlay = [{ id: 'o', name: 'o', muted: false, hidden: false, elements: [{ id: 't', type: 'text', name: '', content: 'x', startTime: 0, duration: T, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' } as EditorElement] }];
+  rig.open.tx((tx) => void writeEditorProject(tx.sqlite, d, (tx.sqlite.prepare('SELECT rev FROM editor_project').get() as { rev: number } | undefined)?.rev ?? 0, 1));
+}
+const EDITOR = (path: 'fast' | 'render' = 'fast') => ({ format: 'mp4_h264', path, sidecars: false });
+
+describe('export runner: editor jobs (A-E4-2/3)', () => {
+  const trimmed = () => setDoc([vidEl('a', 'a-s1', 0, 2 * T, T), vidEl('b', 'a-s3', 2 * T, 3 * T)]);
+
+  it('a fast job goes queued -> running -> done with monotonic progress and one <base>.mp4, no sidecars', async () => {
+    trimmed();
+    job('editor', EDITOR());
+    const s = stub();
+    await mk(s.runner).start('e1');
+    expect(row()['state']).toBe('done');
+    const p = outPath();
+    expect(p.startsWith(join(dest(), `${basename(rig.open.root)}_edit_`))).toBe(true);
+    expect(readdirSync(p)).toEqual(['Film.mp4']);
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+    const states = events.filter((e) => e.type === 'export.updated').map((e) => (e.data as { state: string }).state);
+    expect(states[0]).toBe('running');
+    expect(states.at(-1)).toBe('done');
+    const pcts = events.filter((e) => e.type === 'export.progress').map((e) => (e.data as { pct: number }).pct);
+    expect(pcts.length).toBeGreaterThan(1);
+    expect([...pcts].sort((x, y) => x - y)).toEqual(pcts);
+    expect(pcts.at(-1)).toBe(100);
+    expect(s.calls).toHaveLength(3); // two segments, one join
+    expect(s.calls[0]!.args.slice(1, 5)).toEqual(['-ss', '1', '-t', '2']);
+    expect(events.find((e) => e.type === 'notification.raised')!.data).toMatchObject({ body: 'Film exported' });
+  });
+
+  it('a render-path job fails with the interim message', async () => {
+    setDoc([vidEl('a', 'a-s1', 0, T)], true);
+    job('editor', EDITOR('render'));
+    const s = stub();
+    await mk(s.runner).start('e1');
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'invalid_request', message: expect.stringContaining('Render path arrives in E4-T03') });
+    expect(s.calls).toEqual([]);
+  });
+
+  it('cancel ends cancelled and removes the temp folder', async () => {
+    trimmed();
+    job('editor', EDITOR());
+    let started!: () => void;
+    const running = new Promise<void>((r) => (started = r));
+    const s = stub({
+      run: (_a, o) =>
+        new Promise<void>((_res, rej) => {
+          started();
+          o.signal?.addEventListener('abort', () => rej(new Error('cancelled')));
+        }),
+    });
+    const ex = mk(s.runner);
+    const done = ex.start('e1');
+    await running;
+    expect(ex.cancel('e1')).toBe(true);
+    await done;
+    expect(row()['state']).toBe('cancelled');
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+  });
+
+  it('an edit that empties the timeline before the run fails timeline_changed', async () => {
+    setDoc([]);
+    job('editor', EDITOR());
+    await mk(stub().runner).start('e1');
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string).message).toMatch(/^timeline_changed:/);
+  });
+
+  it('an edit that changes the path before the run fails timeline_changed', async () => {
+    setDoc([vidEl('a', 'a-s1', 0, T)], true);
+    job('editor', EDITOR('fast'));
+    await mk(stub().runner).start('e1');
+    expect(JSON.parse(row()['error_json'] as string).message).toMatch(/^timeline_changed:/);
+  });
+
+  it('retryDelivery of an editor job does not read the takes', async () => {
+    trimmed();
+    job('editor', EDITOR());
+    rig.open.tx((tx) => void tx.sqlite.prepare("UPDATE export_job SET state = 'failed' WHERE id = 'e1'").run());
+    mkdirSync(join(rig.open.root, 'tmp/export-e1'), { recursive: true });
+    writeFileSync(join(rig.open.root, 'tmp/export-e1/Film.mp4'), 'x');
+    await mk(stub().runner).retryDelivery('e1');
+    expect(row()['state']).toBe('done');
   });
 });
 
