@@ -1,0 +1,158 @@
+// Desktop vitest, node/jsdom: no OffscreenCanvas or OfflineAudioContext here, so a fake canvas/2D context (one flat colour per canvas) and a fake `resample` stand in.
+import { emptyEditorProject, RENDER_MAX_IN_FLIGHT, type EditorElement, type EditorProject, type ExportRenderApi, type RenderTarget } from '@kine/schema';
+import { describe, expect, it } from 'vitest';
+import type { AudioChunk, ClipSource, DecodedFrame } from '../playback/decoder';
+import { runEditorRender } from './run-render';
+
+const F = 5000;
+const FPS = 24;
+const clip = (id: string, startTime: number, duration: number, trimStart = 0, muted = false): EditorElement => ({
+  id, name: id, type: 'video', assetId: `a-${id}`, startTime, duration, trimStart, trimEnd: 0, hidden: false, origin: 'auto', muted, source: null,
+});
+const colour = (asset: string, frame: number): number => ((asset.charCodeAt(asset.length - 1) * 7 + frame * 3) % 250) + 1;
+
+/** Fixtures film shape: three back-to-back-ish trimmed clips plus a 10-frame gap. 82 frames. */
+function film(mutedMiddle = false): EditorProject {
+  const p = emptyEditorProject();
+  p.tracks.main.elements = [clip('1', 0, 24 * F, 3 * F), clip('2', 24 * F, 24 * F, 10 * F, mutedMiddle), clip('3', 58 * F, 24 * F, 5 * F)];
+  return p;
+}
+const target = (durationFrames: number): RenderTarget => ({ width: 2, height: 2, fps: FPS, durationFrames, sampleRate: 48000, channels: 2 });
+
+interface Fakes {
+  api: ExportRenderApi;
+  calls: string[];
+  frames: number[];
+  pcm: ArrayBuffer[];
+  live: { now: number; max: number };
+  closed: { opened: number; closed: number };
+  createCanvas: never;
+  frameAt: (a: string, s: number) => Promise<DecodedFrame | null>;
+}
+function fakes(t: RenderTarget, over: Partial<ExportRenderApi> = {}): Fakes {
+  const calls: string[] = [];
+  const frames: number[] = [];
+  const pcm: ArrayBuffer[] = [];
+  const live = { now: 0, max: 0 };
+  const closed = { opened: 0, closed: 0 };
+  const api: ExportRenderApi = {
+    open: async () => (calls.push('open'), t),
+    writeAudio: async ({ pcm: b }) => (calls.push('audio'), void pcm.push(b), undefined),
+    startVideo: async () => void calls.push('startVideo'),
+    writeFrame: async ({ rgba }) => {
+      calls.push('frame');
+      frames.push(new Uint8Array(rgba)[0]!);
+      await new Promise((r) => setTimeout(r, 0));
+      live.now -= 1;
+    },
+    finish: async () => void calls.push('finish'),
+    abort: async () => void calls.push('abort'),
+    ...over,
+  };
+  const frameAt = async (asset: string, s: number): Promise<DecodedFrame | null> => {
+    closed.opened += 1;
+    const c = colour(asset, Math.round(s * FPS));
+    return { width: 2, height: 2, draw: (ctx) => ((ctx as unknown as { paint: number | null }).paint = c), close: () => void (closed.closed += 1) };
+  };
+  const wrapped: ExportRenderApi = { ...api, writeFrame: api.writeFrame };
+  return { api: wrapped, calls, frames, pcm, live, closed, createCanvas: undefined as never, frameAt };
+}
+function fakeCanvas(live: { now: number; max: number }): (w: number, h: number) => OffscreenCanvas {
+  return (w, h) => {
+    const ctx = {
+      paint: null as number | null,
+      clearRect() { this.paint = null; },
+      fillRect() { if (this.paint === null) this.paint = 0; },
+      getImageData: () => {
+        const data = new Uint8ClampedArray(w * h * 4).fill(ctx.paint ?? 0);
+        live.now += 1;
+        live.max = Math.max(live.max, live.now);
+        return { data };
+      },
+    };
+    return { width: w, height: h, getContext: () => ctx } as unknown as OffscreenCanvas;
+  };
+}
+const noAudio = async (): Promise<ClipSource> => ({ frame: async () => null, audio: () => null, dispose() {} });
+const run = (f: Fakes, project: EditorProject, signal = new AbortController().signal, source: (id: string) => Promise<ClipSource> = noAudio, extra = {}) =>
+  runEditorRender({ api: f.api, projectId: 'p', exportId: 'x', project, signal, frameAt: f.frameAt, source, createCanvas: fakeCanvas(f.live), resample: async (c) => { const n = Math.round(c.duration * 48000); const v = (c.buffer as unknown as { v: number }).v; return [new Float32Array(n).fill(v), new Float32Array(n).fill(v)]; }, ...extra });
+
+describe('runEditorRender', () => {
+  it('is frame-accurate: source frame at trimStart + (t - startTime), black in the gap, durationFrames frames', async () => {
+    const f = fakes(target(82));
+    expect(await run(f, film())).toBe('done');
+    expect(f.frames).toHaveLength(82);
+    const expected = Array.from({ length: 82 }, (_, i) => {
+      if (i < 24) return colour('a-1', 3 + i);
+      if (i < 48) return colour('a-2', 10 + (i - 24));
+      if (i < 58) return 0;
+      return colour('a-3', 5 + (i - 58));
+    });
+    expect(f.frames).toEqual(expected);
+  });
+
+  it('keeps memory flat on 10 000 frames and closes every decoded frame', async () => {
+    const p = emptyEditorProject();
+    p.tracks.main.elements = [clip('1', 0, 10000 * F)];
+    const f = fakes(target(10000));
+    expect(await run(f, p)).toBe('done');
+    expect(f.frames).toHaveLength(10000);
+    expect(f.live.max).toBeLessThanOrEqual(RENDER_MAX_IN_FLIGHT);
+    expect(f.closed.opened).toBe(10000);
+    expect(f.closed.closed).toBe(10000);
+  }, 60000);
+
+  it('writes samples × 2 channels × 2 bytes of audio, zeros under a muted clip', async () => {
+    const f = fakes(target(82));
+    const src = async (): Promise<ClipSource> => ({
+      frame: async () => null,
+      dispose() {},
+      audio: (from, to) => ({
+        async *[Symbol.asyncIterator]() {
+          yield { buffer: { v: 0.5, duration: to - from } as unknown as AudioBuffer, timestamp: from, duration: to - from } satisfies AudioChunk;
+        },
+      }),
+    });
+    await run(f, film(true), undefined, src);
+    const all = new Int16Array(f.pcm.reduce((n, b) => n + b.byteLength, 0) / 2);
+    let o = 0;
+    for (const b of f.pcm) { all.set(new Int16Array(b), o); o += b.byteLength / 2; }
+    expect(all.length * 2).toBe((82 / 24) * 48000 * 2 * 2);
+    const at = (frame: number) => all[Math.round((frame / 24) * 48000) * 2 + 2]!;
+    expect(at(10)).not.toBe(0); // clip 1
+    expect(at(30)).toBe(0); // muted clip 2
+    expect(at(52)).toBe(0); // gap
+    expect(at(70)).not.toBe(0); // clip 3
+  });
+
+  it('orders open, audio…, startVideo, frames…, finish', async () => {
+    const f = fakes(target(30));
+    await run(f, film());
+    const c = f.calls;
+    expect(c[0]).toBe('open');
+    expect(c.indexOf('startVideo')).toBe(c.lastIndexOf('audio') + 1);
+    expect(c.at(-1)).toBe('finish');
+    expect(c.slice(c.indexOf('startVideo') + 1, -1).every((x) => x === 'frame')).toBe(true);
+  });
+
+  it('aborts once and never finishes when the signal fires mid-video', async () => {
+    const ac = new AbortController();
+    const f = fakes(target(82), { writeFrame: async () => { f.calls.push('frame'); if (f.calls.filter((x) => x === 'frame').length === 5) ac.abort(); } });
+    expect(await run(f, film(), ac.signal)).toBe('cancelled');
+    expect(f.calls.filter((x) => x === 'abort')).toHaveLength(1);
+    expect(f.calls).not.toContain('finish');
+  });
+
+  it('ends cancelled without a second abort when main already cancelled', async () => {
+    const f = fakes(target(82), { writeFrame: async () => { throw new Error('export cancelled'); } });
+    expect(await run(f, film())).toBe('cancelled');
+    expect(f.calls).not.toContain('abort');
+    expect(f.calls).not.toContain('finish');
+  });
+
+  it('aborts and rethrows any other error', async () => {
+    const f = fakes(target(82), { writeFrame: async () => { throw new Error('boom'); } });
+    await expect(run(f, film())).rejects.toThrow('boom');
+    expect(f.calls.filter((x) => x === 'abort')).toHaveLength(1);
+  });
+});
