@@ -28,6 +28,7 @@ describe("host rpc schemas", () => {
       "dialog.chooseExportFolder",
       "dialog.openDirectory",
       "dialog.openFile",
+      "export.abortRender",
       "jobs.inFlight",
       "notify",
       "secrets.decrypt",
@@ -37,7 +38,7 @@ describe("host rpc schemas", () => {
       "shell.showItemInFolder",
       "shell.trashItem",
     ]);
-    expect(Object.keys(engineRpcMethods)).toEqual(["media.resolve"]);
+    expect(Object.keys(engineRpcMethods)).toEqual(["media.resolve", "export.renderTarget", "export.renderProgress", "export.renderFinished"]);
   });
 });
 

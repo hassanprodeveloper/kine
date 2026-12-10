@@ -2,10 +2,12 @@
 // The job row already exists (node-first, the command made it). Delivery to the user's folder goes through `storage/deliver.ts` (V16-T09).
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { RENDER_CHANNELS, RENDER_SAMPLE_RATE, type RenderTarget } from '@kine/schema';
 import type { ExportScope, KineError } from '@kine/schema';
 import { planEditorExport } from '../editor/export-plan';
 import { projectFps, readEditorProject } from '../editor/store';
-import { renderEditorFast } from './editor-export';
+import { editorExt, editorRenderArgs, renderEditorFast } from './editor-export';
+import type { Timers } from '../host/ports';
 import { KineErrorException, kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import { deliverExport, type DeliverDeps } from '../storage/deliver';
@@ -32,7 +34,16 @@ export interface ExportRunnerDeps {
   now: () => number;
   /** Test seam for the delivery step (`storage/deliver.ts`). */
   deliverDeps?: Partial<DeliverDeps>;
+  /** Render path (E4-T03a): the ffmpeg binary main spawns; default `ffmpeg`. */
+  ffmpegPath?: string;
+  /** Timers port for the 60 s "no renderTarget" watchdog (tests pass fake time); default the globals. */
+  timers?: Timers;
+  /** Render path: asks main to kill the render ffmpeg (`export.abortRender`). */
+  abortRender?: (exportId: string) => Promise<unknown> | void;
 }
+
+/** What main needs to run the render ffmpeg (`export.renderTarget`). */
+export type RenderJobTarget = RenderTarget & { ffmpegPath: string; args: string[]; audioAbs: string; outAbs: string };
 
 export interface ExportRunner {
   /** Runs the queued job to a terminal state; never rejects. */
@@ -41,6 +52,25 @@ export interface ExportRunner {
   cancel(jobId: string): boolean;
   /** Delivers a failed job's kept temp output again (DL-101 (3)); never rejects. */
   retryDelivery(jobId: string): Promise<void>;
+  /** Render path: plans again and returns the size, args and paths for main; the same target on a second call. */
+  renderTarget(jobId: string): Promise<RenderJobTarget>;
+  /** Render path: monotonic, capped at 99. */
+  renderProgress(jobId: string, pct: number): void;
+  /** Render path: main finished (or failed) the encode; checks the file, then the job delivers or fails. */
+  renderFinished(jobId: string, ok: boolean, message?: string): Promise<void>;
+}
+
+/** A render-path job waiting for the renderer and main (A-E4-4). */
+interface RenderState {
+  tmpAbs: string;
+  format: ExportFormat;
+  base: string;
+  durationFrames: number;
+  fps: number;
+  target?: RenderJobTarget;
+  watchdog?: unknown;
+  tick: (pct: number) => void;
+  done: { resolve(): void; reject(e: unknown): void };
 }
 
 interface JobRow {
@@ -65,6 +95,13 @@ interface Params {
 /** Scope word in the delivered folder name (A-V16-T09-1). */
 const scopeWord = (scope: ExportScope | undefined): string => (scope === undefined ? 'edit' : scope.kind === 'project' ? 'all' : scope.kind);
 const projectBase = (name: string): string => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_') || 'film';
+const evenDown = (n: number): number => Math.max(2, Math.floor(n / 2) * 2);
+/** `W:H` -> W/H; anything else is 16:9 (A-E1-8). */
+const parseAspect = (a: string | null): number => {
+  const m = a === null ? null : /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(a);
+  return m !== null && Number(m[2]) > 0 && Number(m[1]) > 0 ? Number(m[1]) / Number(m[2]) : 16 / 9;
+};
+const DEFAULT_RENDER_HEIGHT = 1080;
 const pad = (n: number, w: number): string => String(n).padStart(w, '0');
 /** Timeline clips are the takes' own files copied under the 10 §3 name (A-V16-T08-1). */
 const TIMELINE_CLIP_FORMAT: ExportFormat = 'mp4_h264';
@@ -72,6 +109,9 @@ const TIMELINE_CLIP_FORMAT: ExportFormat = 'mp4_h264';
 export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
   const { project, runner } = deps;
   const active = new Map<string, AbortController>();
+  const renders = new Map<string, RenderState>();
+  const timers: Timers = deps.timers ?? { setTimeout: (cb, ms) => setTimeout(cb, ms), clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout) };
+  const RENDER_START_MS = 60_000;
   const freeBytes = deps.freeBytes ?? freeBytesAt;
 
   const read = (id: string): JobRow | undefined =>
@@ -175,6 +215,41 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     writeFileSync(join(tmpAbs, `${base}_credits.txt`), writeCreditsText(name, ledger));
   }
 
+  /** Render path (A-E4-4/5): wait while the renderer draws and main encodes; resolves when the file is checked, rejects on any failure. */
+  async function runRender(job: JobRow, params: Params, durationFrames: number, fps: number, name: string, tmpAbs: string, signal: AbortSignal, setLast: (p: number) => void, getLast: () => number): Promise<number> {
+    const id = job.id;
+    let state: RenderState | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const st: RenderState = {
+          tmpAbs, format: params.format as ExportFormat, base: projectBase(name), durationFrames, fps,
+          tick: (pct) => {
+            const p = Math.min(99, Math.max(0, Math.floor(pct)));
+            if (p <= getLast()) return;
+            setLast(p);
+            project.events.emitVolatile('export.progress', id, { exportId: id, pct: p });
+            update(id, { state: 'running', progress: p });
+          },
+          done: { resolve, reject },
+        };
+        state = st;
+        renders.set(id, st);
+        st.watchdog = timers.setTimeout(() => reject(kineError('internal', 'The editor did not start rendering', { at: deps.now() })), RENDER_START_MS);
+        st.tick(0);
+        const onAbort = (): void => {
+          void Promise.resolve(deps.abortRender?.(id)).catch(() => undefined);
+          reject(new Error('aborted'));
+        };
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      });
+    } finally {
+      if (state !== undefined) timers.clearTimeout(state.watchdog);
+      renders.delete(id);
+    }
+    return 1;
+  }
+
   /** `editor` job (A-E4-2/3): re-read the document, re-plan, cut and join. Returns 1 (one file). */
   async function runEditor(job: JobRow, params: Params, tmpAbs: string, signal: AbortSignal, setLast: (p: number) => void, getLast: () => number): Promise<number> {
     const { project: doc, fps, name, assets } = project.tx((tx) => {
@@ -185,11 +260,11 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     const plan = planEditorExport(doc, fps);
     if (plan.segments.length === 0 && plan.durationTicks === 0) throw kineError('invalid_request', 'timeline_changed: the timeline is empty now');
     if (plan.path !== params.path) throw kineError('invalid_request', `timeline_changed: the export path is now ${plan.path}`);
-    if (plan.path === 'render') throw kineError('invalid_request', 'Render path arrives in E4-T03');
     mkdirSync(project.root, { recursive: true });
     if (diskLevel(await freeBytes(project.root)) === 'pause') throw kineError('disk_full', 'Not enough free disk space to export');
     rmSync(tmpAbs, { recursive: true, force: true });
     mkdirSync(tmpAbs, { recursive: true });
+    if (plan.path === 'render') return runRender(job, params, plan.durationFrames, fps, name, tmpAbs, signal, setLast, getLast);
     const total = plan.segments.length + 1;
     const tick = (done: number, frac: number): void => {
       const pct = Math.min(99, Math.floor(((done + frac) / total) * 100));
@@ -206,6 +281,12 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     await renderEditorFast({ runner, platform: deps.platform, assetAbs, base: projectBase(name) }, plan, fps, tmpAbs, params.format as ExportFormat, signal, tick);
     return 1;
   }
+
+  const renderOf = (jobId: string): RenderState => {
+    const st = renders.get(jobId);
+    if (st === undefined) throw kineError('invalid_request', `No render job ${jobId} is waiting for the editor`, { at: deps.now() });
+    return st;
+  };
 
   async function run(id: string, ac: AbortController): Promise<void> {
     const job = read(id);
@@ -314,6 +395,52 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       const count = job.kind === 'editor' || params.scope === undefined ? 1 : project.tx((tx) => selectedTakes(tx.sqlite, params.scope!).entries.length);
       update(jobId, { state: 'running', progress: 99 });
       await deliver(job, params, count, 99);
+    },
+    async renderTarget(jobId) {
+      const st = renderOf(jobId);
+      timers.clearTimeout(st.watchdog);
+      if (st.target !== undefined) return st.target;
+      const { doc, fps, aspect, assetRel } = project.tx((tx) => {
+        const settings = JSON.parse((tx.sqlite.prepare('SELECT settings_json FROM project').get() as { settings_json: string }).settings_json) as { aspect?: string | null };
+        const rows = tx.sqlite.prepare("SELECT id, rel_path FROM asset WHERE state = 'ready'").all() as { id: string; rel_path: string }[];
+        return { doc: readEditorProject(tx.sqlite).project, fps: projectFps(tx.sqlite), aspect: settings.aspect ?? null, assetRel: new Map(rows.map((r) => [r.id, r.rel_path])) };
+      });
+      const plan = planEditorExport(doc, fps);
+      const first = plan.segments[0];
+      const rel = first === undefined ? undefined : assetRel.get(first.assetId);
+      const probed = rel === undefined ? null : (await runner.probe(join(project.root, rel))).height;
+      const height = evenDown(probed !== null && probed > 0 ? probed : DEFAULT_RENDER_HEIGHT);
+      const width = evenDown(Math.round(height * parseAspect(aspect)));
+      const audioAbs = join(st.tmpAbs, 'audio.pcm');
+      const outAbs = join(st.tmpAbs, `${st.base}.${editorExt(st.format)}`);
+      const target: RenderJobTarget = {
+        ffmpegPath: deps.ffmpegPath ?? 'ffmpeg',
+        args: editorRenderArgs(st.format, { width, height, fps }, audioAbs, outAbs, deps.platform),
+        audioAbs, outAbs, width, height, fps, durationFrames: plan.durationFrames, sampleRate: RENDER_SAMPLE_RATE, channels: RENDER_CHANNELS,
+      };
+      st.durationFrames = plan.durationFrames;
+      st.target = target;
+      return target;
+    },
+    renderProgress(jobId, pct) {
+      renderOf(jobId).tick(pct);
+    },
+    async renderFinished(jobId, ok, message) {
+      const st = renderOf(jobId);
+      if (!ok) return st.done.reject(kineError('internal', message ?? 'The render failed', { at: deps.now() }));
+      try {
+        const target = st.target;
+        if (target === undefined) throw kineError('internal', 'The render finished before it was started', { at: deps.now() });
+        const probe = await runner.probe(target.outAbs);
+        const frameMs = 1000 / st.fps;
+        if (probe.durationMs === null || Math.abs(probe.durationMs - (st.durationFrames / st.fps) * 1000) > frameMs) {
+          throw kineError('internal', 'Rendered file is shorter than the timeline', { at: deps.now() });
+        }
+        rmSync(target.audioAbs, { force: true });
+        st.done.resolve();
+      } catch (err) {
+        st.done.reject(err);
+      }
     },
     cancel(jobId) {
       const ac = active.get(jobId);

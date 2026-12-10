@@ -4,8 +4,9 @@
 // the ffprobe check into the downloader (`Downloader.setProbe`, Q-1-97 (5)).
 import { existsSync } from 'node:fs';
 import { defineModule } from '../modules';
+import { kineError } from '../errors';
 import type { OpenProject } from '../project/service';
-import { createExportRunner, type ExportRunner } from './export-runner';
+import { createExportRunner, type ExportRunner, type RenderJobTarget } from './export-runner';
 import { checkEncoders, type EncoderStatus } from './export';
 import { FfmpegRunner, downloadProbe, ffmpegBinaries } from './ffmpeg';
 import { captureLastFrame } from './last-frame';
@@ -40,6 +41,10 @@ export interface MediaExportService {
   cancelExport(projectId: string, jobId: string): boolean;
   /** Delivers a failed job's kept temp output again. */
   retryDelivery(projectId: string, jobId: string): void;
+  /** Render path (E4-T03a): the size, ffmpeg arguments and paths main needs for the job; throws `invalid_request` for an unknown project or job. */
+  renderTarget(projectId: string, jobId: string): Promise<RenderJobTarget>;
+  renderProgress(projectId: string, jobId: string, pct: number): void;
+  renderFinished(projectId: string, jobId: string, ok: boolean, message?: string): Promise<void>;
   /** Which export encoders this computer has (`checkEncoders`, 1-frame test encodes). */
   checkEncoders(): Promise<EncoderStatus[]>;
   /** Resolves when no export is running (tests). */
@@ -163,21 +168,39 @@ export const mediaModule = defineModule({
         await queue.idle();
       },
     });
+    const exporterFor = (p: OpenProject): ExportRunner => {
+      let ex = exporters.get(p.id);
+      if (!ex) {
+        exporters.set(
+          p.id,
+          (ex = createExportRunner({
+            project: p, runner, platform, now: () => ctx.host.clock.now(), ffmpegPath: bins.ffmpeg, timers: ctx.host.timers,
+            abortRender: (exportId) => (ctx.has('hostRpc') ? ctx.get('hostRpc').call('export.abortRender', { exportId }) : undefined),
+          })),
+        );
+      }
+      return ex;
+    };
+    const renderRunner = (projectId: string, jobId: string): ExportRunner => {
+      const ex = exporters.get(projectId);
+      if (ex === undefined) throw kineError('invalid_request', `No export ${jobId} is running in project ${projectId}`, { at: ctx.host.clock.now() });
+      return ex;
+    };
     ctx.provide('mediaExport', {
+      renderTarget: async (projectId, jobId) => renderRunner(projectId, jobId).renderTarget(jobId),
+      renderProgress: (projectId, jobId, pct) => renderRunner(projectId, jobId).renderProgress(jobId, pct),
+      renderFinished: async (projectId, jobId, ok, message) => renderRunner(projectId, jobId).renderFinished(jobId, ok, message),
       startExport(projectId, jobId) {
         const p = open.get(projectId);
         if (!p || !available) return;
-        let ex = exporters.get(projectId);
-        if (!ex) exporters.set(projectId, (ex = createExportRunner({ project: p, runner, platform, now: () => ctx.host.clock.now() })));
+        const ex = exporterFor(p);
         const run = ex.start(jobId).finally(() => exporting.delete(run));
         exporting.add(run);
       },
       retryDelivery(projectId, jobId) {
         const p = open.get(projectId);
         if (!p || !available) return;
-        let ex = exporters.get(projectId);
-        if (!ex) exporters.set(projectId, (ex = createExportRunner({ project: p, runner, platform, now: () => ctx.host.clock.now() })));
-        const run = ex.retryDelivery(jobId).finally(() => exporting.delete(run));
+        const run = exporterFor(p).retryDelivery(jobId).finally(() => exporting.delete(run));
         exporting.add(run);
       },
       cancelExport: (projectId, jobId) => exporters.get(projectId)?.cancel(jobId) ?? false,

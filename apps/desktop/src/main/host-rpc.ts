@@ -41,6 +41,8 @@ export interface HostRpcDeps {
   notify(e: NotificationRaised): void;
   /** V15-T05: running-attempt count from the engine (tray keep-alive). */
   jobsInFlight(count: number): void;
+  /** E4-T03a: kills the render-path ffmpeg of an export and rejects its writes; a no-op until the render sink exists (E4-T03b). */
+  abortRender?(exportId: string): void | Promise<void>;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -149,6 +151,10 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
     },
     'jobs.inFlight': async ({ count }) => {
       deps.jobsInFlight(count);
+      return null;
+    },
+    'export.abortRender': async ({ exportId }) => {
+      await deps.abortRender?.(exportId);
       return null;
     },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),

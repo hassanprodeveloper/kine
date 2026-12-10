@@ -2,13 +2,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event } from '@kine/schema';
 import { emptyEditorProject, type EditorElement } from '@kine/schema';
 import { writeEditorProject } from '../editor/store';
 import { createExportRunner } from './export-runner';
 import { makeRig, type Rig } from './export-test-rig';
 import { exportArgs, exportClipName } from './export';
+import { editorRenderArgs } from './editor-export';
 import { FfmpegRunner, type MediaProbe, type Progress } from './ffmpeg';
 
 const PROBE: MediaProbe = { width: 1920, height: 1080, fps: 24, durationMs: 4000, vcodec: 'h264', hasAudio: true, acodec: 'aac', container: 'mov,mp4,m4a,3gp,3g2,mj2' };
@@ -255,16 +256,6 @@ describe('export runner: editor jobs (A-E4-2/3)', () => {
     expect(events.find((e) => e.type === 'notification.raised')!.data).toMatchObject({ body: 'Film exported' });
   });
 
-  it('a render-path job fails with the interim message', async () => {
-    setDoc([vidEl('a', 'a-s1', 0, T)], true);
-    job('editor', EDITOR('render'));
-    const s = stub();
-    await mk(s.runner).start('e1');
-    expect(row()['state']).toBe('failed');
-    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'invalid_request', message: expect.stringContaining('Render path arrives in E4-T03') });
-    expect(s.calls).toEqual([]);
-  });
-
   it('cancel ends cancelled and removes the temp folder', async () => {
     trimmed();
     job('editor', EDITOR());
@@ -317,6 +308,139 @@ const bundleDir = process.env['KINE_FFMPEG_DIR'] ?? '';
 const exe = process.platform === 'win32' ? '.exe' : '';
 const ffmpegPath = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : works('ffmpeg') ? 'ffmpeg' : '';
 const ffprobePath = bundleDir && ffmpegPath.startsWith(bundleDir) ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+
+describe('export runner: render path (A-E4-4/5)', () => {
+  const TIMEOUT = 60_000;
+  let fire: (() => void) | undefined;
+  let cleared: unknown[];
+  const fakeTimers = {
+    setTimeout: (cb: () => void, ms: number) => {
+      if (ms === TIMEOUT) fire = cb;
+      return ms;
+    },
+    clearTimeout: (h: unknown) => void cleared.push(h),
+  };
+  let aborted: string[];
+  let probeMs: number;
+  beforeEach(() => {
+    fire = undefined;
+    cleared = [];
+    aborted = [];
+    probeMs = 2000;
+  });
+  const mkr = () => {
+    const runner = { probe: async (f: string) => (f.endsWith('.mp4') && f.includes('tmp/export-') ? { ...PROBE, durationMs: probeMs } : PROBE), run: async () => undefined };
+    return mk(runner as never, { timers: fakeTimers, ffmpegPath: '/bin/ffmpeg', abortRender: (id) => void aborted.push(id) });
+  };
+  const tmpDir = () => join(rig.open.root, 'tmp/export-e1');
+  /** 2 s of video (48 frames at 24 fps) plus an overlay text, so the plan takes the render path. */
+  const start = async () => {
+    setDoc([vidEl('a', 'a-s1', 0, 2 * T)], true);
+    job('editor', EDITOR('render'));
+    const ex = mkr();
+    const done = ex.start('e1');
+    await vi.waitFor(() => expect(row()['state']).toBe('running'));
+    return { ex, done };
+  };
+
+  it('a render job goes running and waits', async () => {
+    const { ex, done } = await start();
+    let settled = false;
+    void done.then(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(settled).toBe(false);
+    expect(row()['state']).toBe('running');
+    ex.cancel('e1');
+    await done;
+  });
+
+  it('renderTarget: even size at the project aspect and fps, the plan\'s frames, paths in the temp folder, stable', async () => {
+    rig.open.tx((tx) => void tx.sqlite.prepare("UPDATE project SET settings_json = json_set(settings_json, '$.aspect', '4:3', '$.timelineFps', 25)").run());
+    const { ex, done } = await start();
+    const t = await ex.renderTarget('e1');
+    expect(t).toMatchObject({ ffmpegPath: '/bin/ffmpeg', height: 1080, width: 1440, fps: 25, durationFrames: 50, sampleRate: 48000, channels: 2 });
+    expect(t.width % 2 + t.height % 2).toBe(0);
+    expect(t.audioAbs).toBe(join(tmpDir(), 'audio.pcm'));
+    expect(t.outAbs).toBe(join(tmpDir(), 'Film.mp4'));
+    expect(t.args).toEqual(editorRenderArgs('mp4_h264', { width: 1440, height: 1080, fps: 25 }, t.audioAbs, t.outAbs, 'darwin'));
+    expect(await ex.renderTarget('e1')).toBe(t);
+    ex.cancel('e1');
+    await done;
+  });
+
+  it('renderTarget of an unknown job is invalid_request', async () => {
+    await expect(mkr().renderTarget('nope')).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+  });
+
+  it('progress 10, 5, 40 emits 10 and 40 only, and never 100', async () => {
+    const { ex, done } = await start();
+    await ex.renderTarget('e1');
+    events.length = 0;
+    for (const p of [10, 5, 40, 150]) ex.renderProgress('e1', p);
+    expect(events.filter((e) => e.type === 'export.progress').map((e) => (e.data as { pct: number }).pct)).toEqual([10, 40, 99]);
+    ex.cancel('e1');
+    await done;
+  });
+
+  it('renderFinished ok with the right duration delivers <base>.mp4 without audio.pcm', async () => {
+    const { ex, done } = await start();
+    const t = await ex.renderTarget('e1');
+    writeFileSync(t.outAbs, 'x');
+    writeFileSync(t.audioAbs, 'x');
+    await ex.renderFinished('e1', true);
+    await done;
+    expect(row()['state']).toBe('done');
+    expect(readdirSync(outPath())).toEqual(['Film.mp4']);
+    expect(existsSync(tmpDir())).toBe(false);
+  });
+
+  it('a short file fails with internal "Rendered file is shorter than the timeline"', async () => {
+    probeMs = 1000;
+    const { ex, done } = await start();
+    const t = await ex.renderTarget('e1');
+    writeFileSync(t.outAbs, 'x');
+    await ex.renderFinished('e1', true);
+    await done;
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'internal', message: 'Rendered file is shorter than the timeline' });
+  });
+
+  it('renderFinished !ok fails with the message and removes the temp folder', async () => {
+    const { ex, done } = await start();
+    await ex.renderTarget('e1');
+    await ex.renderFinished('e1', false, 'ffmpeg exited 1');
+    await done;
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string).message).toBe('ffmpeg exited 1');
+    expect(existsSync(tmpDir())).toBe(false);
+  });
+
+  it('cancel asks main to abort once and ends cancelled', async () => {
+    const { ex, done } = await start();
+    expect(ex.cancel('e1')).toBe(true);
+    await done;
+    expect(aborted).toEqual(['e1']);
+    expect(row()['state']).toBe('cancelled');
+    expect(existsSync(tmpDir())).toBe(false);
+  });
+
+  it('no renderTarget within 60 s fails with "The editor did not start rendering"', async () => {
+    const { done } = await start();
+    expect(fire).toBeDefined();
+    fire!();
+    await done;
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'internal', message: 'The editor did not start rendering' });
+  });
+
+  it('renderTarget stops the 60 s watchdog', async () => {
+    const { ex, done } = await start();
+    await ex.renderTarget('e1');
+    expect(cleared).toContain(TIMEOUT);
+    ex.cancel('e1');
+    await done;
+  });
+});
 
 describe.skipIf(ffmpegPath === '')('export runner (real ffmpeg)', () => {
   it('exports ProRes 422 as a probe-able prores MOV and an EDL naming the clip', async () => {

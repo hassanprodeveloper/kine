@@ -12,6 +12,7 @@ export * from "./entities";
 export * from "./design-card";
 export * from "./snapshot";
 export * from "./host-rpc";
+export * from "./export-render";
 export * from "./llm/script-extract";
 export * from "./llm/split-shots";
 export * from "./llm/sheet-write-prompt";

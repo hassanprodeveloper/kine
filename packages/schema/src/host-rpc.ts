@@ -87,6 +87,11 @@ export const mainRpcMethods = {
     params: z.strictObject({ count: z.number().int().min(0) }),
     result: z.null(),
   },
+  // E4-T03a (A-E4-4 (c)): kill the render ffmpeg and reject its pending and later writes with `cancelled`.
+  "export.abortRender": {
+    params: z.strictObject({ exportId: z.string().min(1) }),
+    result: z.null(),
+  },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;
 
@@ -95,6 +100,30 @@ export const engineRpcMethods = {
   "media.resolve": {
     params: z.strictObject({ projectId: z.string().min(1), assetId: z.string().min(1), variant: z.string().min(1) }),
     result: z.strictObject({ absPath: AbsPathSchema, mime: z.string().min(1) }).nullable(),
+  },
+  // E4-T03a (A-E4-4 (b)): main asks for the render target, reports progress and the end of the encode.
+  "export.renderTarget": {
+    params: z.strictObject({ projectId: z.string().min(1), exportId: z.string().min(1) }),
+    result: z.strictObject({
+      ffmpegPath: AbsPathSchema,
+      args: z.array(z.string()),
+      audioAbs: AbsPathSchema,
+      outAbs: AbsPathSchema,
+      width: z.number().int().min(2),
+      height: z.number().int().min(2),
+      fps: z.number().positive(),
+      durationFrames: z.number().int().min(1),
+      sampleRate: z.number().int().positive(),
+      channels: z.number().int().positive(),
+    }),
+  },
+  "export.renderProgress": {
+    params: z.strictObject({ projectId: z.string().min(1), exportId: z.string().min(1), pct: z.number().int().min(0).max(99) }),
+    result: z.null(),
+  },
+  "export.renderFinished": {
+    params: z.strictObject({ projectId: z.string().min(1), exportId: z.string().min(1), ok: z.boolean(), message: z.string().optional() }),
+    result: z.null(),
   },
 } as const;
 export type EngineRpcMethods = typeof engineRpcMethods;

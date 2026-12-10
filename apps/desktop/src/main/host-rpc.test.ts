@@ -52,6 +52,17 @@ describe('HostRpcServer (engine -> main)', () => {
     expect(t.deps.jobsInFlight).toHaveBeenCalledTimes(1);
   });
 
+  it('export.abortRender calls the optional dep with the id, and is a no-op without it', async () => {
+    const abortRender = vi.fn();
+    const t = setup({ abortRender });
+    await t.send({ kind: 'rpc', id: 'x', method: 'export.abortRender', params: { exportId: 'e1' } });
+    expect(abortRender).toHaveBeenCalledWith('e1');
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'x', ok: true, data: null });
+    const u = setup();
+    await u.send({ kind: 'rpc', id: 'y', method: 'export.abortRender', params: { exportId: 'e1' } });
+    expect(u.sent[0]).toEqual({ kind: 'rpc.result', id: 'y', ok: true, data: null });
+  });
+
   it('rejects zod-invalid messages (no reply) and invalid params (invalid_request, no echo)', async () => {
     const t = setup();
     await t.send({ kind: 'rpc', id: '', method: 'secrets.encrypt' });

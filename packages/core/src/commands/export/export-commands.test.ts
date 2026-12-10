@@ -1,7 +1,8 @@
 // export.takes / export.timeline / export.cancel: node-first row, background start, cancel, `meta`.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createExportRunner } from '../../media/export-runner';
 import type { EngineContext } from '../../modules';
 import { makeRig, type Rig } from '../../media/export-test-rig';
 import type { HandlerCtx } from '../define';
@@ -133,6 +134,19 @@ describe('export commands', () => {
     it('an overlay text takes the render path', async () => {
       save([el('video', 'v1')], [el('text', 't1')]);
       expect((await editor.handle(ctx(), { format: 'mov_prores_422' })).path).toBe('render');
+    });
+
+    it('with the real runner a render job stays running, waiting for the editor', async () => {
+      save([el('video', 'v1')], [el('text', 't1')]);
+      const runner = createExportRunner({ project: rig.open, runner: { probe: async () => { throw new Error('unused'); }, run: async () => undefined }, platform: 'darwin', now: () => 5, freeBytes: async () => 1 << 40, timers: { setTimeout: () => 0, clearTimeout: () => undefined } });
+      const base = ctx();
+      const real = { ...base, engine: { get: (k: string) => (k === 'mediaExport' ? { startExport: (_p: string, id: string) => void (running = runner.start(id)) } : (base.engine as unknown as { get(k: string): unknown }).get(k)) } as unknown as EngineContext };
+      let running: Promise<void> = Promise.resolve();
+      const r = await editor.handle(real, { format: 'mp4_h264', destination: '/pick' });
+      expect(r.path).toBe('render');
+      await vi.waitFor(() => expect(jobs()[0]).toMatchObject({ id: r.exportId, state: 'running' }));
+      runner.cancel(r.exportId);
+      await running;
     });
   });
 });

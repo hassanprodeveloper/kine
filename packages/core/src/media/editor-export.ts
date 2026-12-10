@@ -2,10 +2,10 @@
 // ffmpeg runs only through FfmpegRunner (10 §5).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ticksToSeconds } from '@kine/schema';
+import { RENDER_CHANNELS, RENDER_SAMPLE_RATE, ticksToSeconds } from '@kine/schema';
 import type { EditorExportPlan, EditorExportSegment } from '../editor/export-plan';
 import { canPassthrough, exportArgs, type ExportFormat } from './export';
-import type { FfmpegRunner, MediaProbe } from './ffmpeg';
+import { SPAWN_FLAGS, type FfmpegRunner, type MediaProbe } from './ffmpeg';
 
 export interface EditorExportDeps {
   runner: Pick<FfmpegRunner, 'run' | 'probe'>;
@@ -37,6 +37,28 @@ export function editorSegmentArgs(
   const { width: w, height: h } = size;
   const vf = `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
   return ['-y', '-ss', String(ticksToSeconds(seg.inTicks)), '-t', String(ticksToSeconds(seg.durationTicks)), '-i', inAbs, '-vf', vf, '-r', String(fps), ...rest, outAbs];
+}
+
+/**
+ * Render-path encode (A-E4-5): RGBA frames on stdin plus the `audio.pcm` file. Encoder and audio settings come from `exportArgs`.
+ * Main spawns it, so the spawn flags are here, without `-nostdin` (stdin is the frame pipe).
+ */
+export function editorRenderArgs(
+  format: ExportFormat,
+  size: { width: number; height: number; fps: number },
+  audioAbs: string,
+  outAbs: string,
+  platform: NodeJS.Platform,
+): string[] {
+  const { width, height, fps } = size;
+  const forced = exportArgs(format, { width, height, fps, durationMs: null, vcodec: 'editor-render', hasAudio: true, container: '' }, 'unused', outAbs, platform);
+  const rest = forced.slice(3, -1); // after `-y -i <in>`, before the output
+  return [
+    ...SPAWN_FLAGS.slice(1),
+    '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', 'pipe:0',
+    '-f', 's16le', '-ar', String(RENDER_SAMPLE_RATE), '-ac', String(RENDER_CHANNELS), '-i', audioAbs,
+    ...rest, '-shortest', outAbs,
+  ];
 }
 
 /** concat demuxer list; single quotes in a path are escaped as `'\''`. */
