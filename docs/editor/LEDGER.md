@@ -9,7 +9,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E1 | cut: 6 cards (T02 split into T02a engine / T02b renderer); order T01 → T02a → T02b → {T03 ∥ T04} → T05 (A-E1-2…A-E1-9) | |
 | E2 | cut: 5 cards (T03 split into T03a engine / T03b renderer); order T01 → T02 → T03a → T03b → T04, all sequential (A-E2-2…A-E2-11) | |
 | E3 | cut: 8 cards (T01 split engine/renderer, T02 and T03 split logic/UI); order {T01a ∥ T01b} → T02a → {T02b ∥ T03a} → T03b → T04 → T05 (A-E3-1…A-E3-17; questions A-E3-5, A-E3-16 on defaults) | |
-| E4 | rows listed, not cut | |
+| E4 | cut: 6 cards (T03 split into T03a engine / T03b main / T03c renderer); lane B beside E3: T01 → T02 → T03a → {T03b ∥ T03c} → T04 (T04 also after E3-T05) (A-E4-1…A-E4-7; question A-E4-4 on defaults) | |
 | E5 | rows listed, not cut | |
 | E6 | rows listed, not cut | |
 | E7 | rows listed, not cut | |
@@ -45,3 +45,9 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E3-T03b | todo | kine-builder | kine-reviewer | | 0 |
 | E3-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | E3-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T03a | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T03b | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T03c | todo | kine-builder | kine-reviewer | | 0 |
+| E4-T04 | todo | kine-builder | kine-reviewer | | 0 |
