@@ -422,3 +422,13 @@ describe('Captions tab (E8-T01d)', () => {
     expect(command).toHaveBeenCalledWith('transcribe.downloadModel', { modelId: 'whisper-small' });
   });
 });
+
+describe('Sounds tab (E5-T05b)', () => {
+  it('formats duration as m:ss and the licence label', async () => {
+    const { mmss, licenceLabel } = await import('./SoundLibrary');
+    expect(mmss(65_000)).toBe('1:05');
+    expect(mmss(2000)).toBe('0:02');
+    expect(licenceLabel('cc0')).toBe('CC0');
+    expect(licenceLabel('cc-by')).toBe('CC BY');
+  });
+});

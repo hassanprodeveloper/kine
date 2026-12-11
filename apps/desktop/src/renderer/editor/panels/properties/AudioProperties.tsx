@@ -1,8 +1,9 @@
 // Audio properties (E5-T02c, A-E5-3, A-E5-4, A-E6-9): Volume (dB) and Mute for a video or audio clip; a video whose audio was extracted shows Recover audio instead.
 // E5-T04a (A-E5-6, A-E5-7): the Speed group, a rate from 0.01 to 5 whose duration change is one command.
 // E5-T04c: Keep pitch (enabled when Speed is not 1), one command; the caption says which way the pitch goes.
-import { RETIME_MAX, RETIME_MIN, type EditorElement } from '@kine/schema';
+import { RETIME_MAX, RETIME_MIN, type EditorCredit, type EditorElement } from '@kine/schema';
 import { useState } from 'react';
+import { getKine } from '../../../kine';
 import { Button, Heading, NumberField, Switch, Text } from '../../../ui/kit';
 import { recoverAudioCommand, updateAudioCommand } from '../../audio/extract';
 import { keepsPitch, rateOf } from '../../audio/retime';
@@ -15,6 +16,25 @@ import styles from '../panels.module.css';
 // The speed format has no `×` either: two decimals, the pitch caption is the description (A-E5-T04a-1).
 const RATE = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
 const DB = { signDisplay: 'exceptZero', maximumFractionDigits: 0 } as const;
+
+export const creditLine = (c: EditorCredit): string => `"${c.name}" by ${c.author} (${c.url}), ${c.licenseName}`;
+
+/** A Freesound clip's credit (E5-T05b, A-E5-10): what the export credits need, with the link to the sound. */
+function CreditGroup({ credit, id }: { credit: EditorCredit; id: string }) {
+  const rows: [string, string][] = [['Sound', credit.name], ['Author', credit.author], ['Licence', credit.license === 'cc0' ? 'CC0' : 'CC BY'], ['Credit', creditLine(credit)]];
+  return (
+    <div role="group" aria-labelledby={`credit-${id}`} className={styles.group}>
+      <Heading level={4} id={`credit-${id}`} className={styles.groupTitle}>Freesound</Heading>
+      {rows.map(([label, value]) => (
+        <div key={label} className={styles.creditRow}>
+          <Text className={styles.quiet}>{label}</Text>
+          <Text className={styles.creditValue}>{value}</Text>
+        </div>
+      ))}
+      <Button variant="quiet" onPress={() => void getKine().command('shell.openUrl', { url: credit.url }).catch(() => undefined)}>Open on Freesound</Button>
+    </div>
+  );
+}
 
 export default function AudioProperties({ element }: { element: Extract<EditorElement, { type: 'video' | 'audio' }> }) {
   const execute = useEditor((s) => s.execute);
@@ -77,6 +97,7 @@ export default function AudioProperties({ element }: { element: Extract<EditorEl
       )}
     </div>
     {speed}
+    {element.type === 'audio' && element.credit !== undefined ? <CreditGroup credit={element.credit} id={element.id} /> : null}
     </>
   );
 }

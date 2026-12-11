@@ -82,7 +82,7 @@ export function AboutSection({ version = null, releaseRepo = null, updates, onCh
           <div className="k-setup__main">
             <div className="k-setup__title">Your data</div>
             <div className="k-setup__sub">
-              Nothing reaches the Kine authors: there is no server, no telemetry and no crash upload. Your prompts and reference images, videos and audio go to the image and video providers you choose (BytePlus, Kling, MiniMax, OpenAI, Google). Your script, film context, shot specs and images go to Anthropic through your own Claude Code account. Those are the only places your work is sent.
+              Nothing reaches the Kine authors: there is no server, no telemetry and no crash upload. Your prompts and reference images, videos and audio go to the image and video providers you choose (BytePlus, Kling, MiniMax, OpenAI, Google). Your script, film context, shot specs and images go to Anthropic through your own Claude Code account. Sound searches go to Freesound with your own key. Those are the only places your work is sent.
             </div>
           </div>
         </div>

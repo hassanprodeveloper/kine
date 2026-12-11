@@ -18,7 +18,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-captions', 'editor-effects', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-captions', 'editor-effects', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sounds', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -48,7 +48,7 @@ describe('status bar answers (S5-T09b)', () => {
       expect(StorageFreeSpaceResultSchema.parse(answerQuery(seed, 'storage.freeSpace'))).toMatchObject({ freeBytes: 412 * 10 ** 9 });
       expect(TrackerActivityResultSchema.parse(answerQuery(seed, 'tracker.activity'))).toEqual({ running: seed.projects === undefined ? 1 : 2 });
       const { providers } = ProviderListResultSchema.parse(answerQuery(seed, 'provider.list'));
-      expect(providers.map((p) => [p.name, p.state])).toEqual([['BytePlus', 'connected'], ['Kling', 'not_connected']]);
+      expect(providers.map((p) => [p.name, p.state]).filter(([n]) => n !== 'Freesound')).toEqual([['BytePlus', 'connected'], ['Kling', 'not_connected']]);
     }
   });
 });

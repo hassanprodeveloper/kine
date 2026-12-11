@@ -3,7 +3,8 @@
 import { emptyEditorProject, type PreflightIssueDto, type QueryMap } from '@kine/schema';
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
-import { LIVE_PROJECT_ID, type LiveSeed } from './seed';
+import { FREESOUND_PAGES, FREESOUND_ROWS } from './freesound';
+import { FREESOUND_PROVIDER_ROW, LIVE_PROJECT_ID, type LiveSeed } from './seed';
 import { FIXTURE_MODELS, fixtureTranscripts } from './transcripts';
 
 /** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
@@ -37,6 +38,8 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'tracker.activity') return { running: seed.running };
   if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
   if (type === 'llm.usageLimits') return seed.usage ?? null;
+  // E5-T05b: the key status the Sounds tab re-reads after `provider.saveKey`; the other snapshot fields are not served.
+  if (type === 'app.snapshot') return { providers: seed.providers.filter((p) => p.state === 'connected').map((p) => ({ provider: p.id, kind: 'api_key', last4: p.last4, status: 'valid', testedAt: null })) };
   if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
@@ -465,6 +468,28 @@ export function createStubPort(seed: LiveSeed): StubPort {
           }
           seed.editor = { ...cur, project: p.project, rev: cur.rev + 1 };
           reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev + 1 } });
+          return;
+        }
+        // E5-T05b: `provider.saveKey` for freesound connects it (the recorded call is the proof); `sound.search` answers two pages, `sound.import` the fixture tone.
+        if (m.type === 'provider.saveKey' && (m.payload as { provider?: string } | undefined)?.provider === 'freesound') {
+          if (!seed.providers.some((p) => p.id === 'freesound')) seed.providers = [...seed.providers, FREESOUND_PROVIDER_ROW];
+          reply({ kind: 'result', id: m.id, ok: true, data: { last4: 'last' } });
+          return;
+        }
+        if (m.type === 'provider.removeKey' && (m.payload as { provider?: string } | undefined)?.provider === 'freesound') {
+          seed.providers = seed.providers.filter((p) => p.id !== 'freesound');
+          reply({ kind: 'result', id: m.id, ok: true, data: null });
+          return;
+        }
+        if (m.type === 'sound.search') {
+          const page = (m.payload as { page?: number } | undefined)?.page ?? 1;
+          reply({ kind: 'result', id: m.id, ok: true, data: { count: FREESOUND_ROWS.length, next: page < FREESOUND_PAGES.length, results: FREESOUND_PAGES[page - 1] ?? [] } });
+          return;
+        }
+        if (m.type === 'sound.import') {
+          const r = FREESOUND_ROWS.find((x) => x.soundId === (m.payload as { soundId?: number } | undefined)?.soundId);
+          if (r === undefined) reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: 'Unknown sound', retryable: false, at: 0 } });
+          else reply({ kind: 'result', id: m.id, ok: true, data: { assetId: 'audio-fixture', durationMs: 2000, name: r.name, credit: { source: 'freesound', soundId: r.soundId, name: r.name, author: r.author, license: r.license, licenseName: r.licenseName, url: r.url } } });
           return;
         }
         // Claude "writes" the sheet prompt here (S4-T04), after a delay so the loader shows (S12-T04); every other command is acknowledged with null.

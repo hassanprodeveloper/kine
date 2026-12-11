@@ -5,6 +5,7 @@ export const ALLOWED_EXTERNAL_HOSTS: readonly string[] = [
   'claude.ai',
   'docs.byteplus.com',
   'github.com',
+  'freesound.org',
 ];
 
 export function isAllowedExternalUrl(raw: string): boolean {

@@ -279,3 +279,14 @@
 .scroll > * {
   flex: 0 0 auto;
 }
+
+/* E5-T05b: a label over its value, one left edge, the value wraps instead of truncating. */
+.creditRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.creditValue {
+  overflow-wrap: anywhere;
+}

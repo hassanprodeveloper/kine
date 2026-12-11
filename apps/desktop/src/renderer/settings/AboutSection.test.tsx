@@ -33,6 +33,7 @@ describe('AboutSection (V15-T01)', () => {
   it('names the providers and Anthropic as the only destinations', () => {
     expect(html).toContain('no telemetry');
     for (const n of ['BytePlus', 'Kling', 'MiniMax', 'OpenAI', 'Google', 'Anthropic']) expect(html).toContain(n);
+    expect(html).toContain('Sound searches go to Freesound with your own key.');
     expect(html).toContain('only places');
   });
   it('says so when the version is not known', () => {

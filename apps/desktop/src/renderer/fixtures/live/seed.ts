@@ -132,6 +132,9 @@ export const LIVE_PROJECT_ID = ulid(1);
 const SCRIPT_VERSION_ID = ulid(2);
 
 /** The status bar's seeded answers (S5-T09b): 412 GB free and one generation running, as the canvas and scene references draw them; BytePlus connected, Kling without a key. */
+/** E5-T05b: the `provider.list` row a saved Freesound key adds. */
+export const FREESOUND_PROVIDER_ROW: LiveSeed['providers'][number] = { id: 'freesound', name: 'Freesound', modelSummary: 'Sound search', state: 'connected', reason: null, last4: 'last', testedAt: null, waitingJobs: 0, running: 0, spend: null, settings: [] };
+
 const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage' | 'runningGroups'> = {
   usage: STATUS_BAR_USAGE,
   // DL-83: the open project (Ali's default sheet, S02 SH02's video), a second project's shot, and a studio image.
@@ -1341,6 +1344,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E6-T01d: `editor-film` plus an overlay track (graphic, sticker, text, image).
   'editor-audio': editorAudioSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
+  // E5-T05b: `editor-film` with a Freesound key saved.
+  'editor-sounds': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), providers: [...STATUS_BAR.providers, FREESOUND_PROVIDER_ROW] },
   'editor-audio-cached': editorAudioCachedSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-effects': editorEffectsSeed(editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))))),
   // E8-T01d: `editor-film` with the Small transcription model ready.
