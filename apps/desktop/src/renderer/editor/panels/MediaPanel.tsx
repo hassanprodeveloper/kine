@@ -211,7 +211,7 @@ export default function MediaPanel() {
       <TabPanel id="effects" className={styles.tabPanel}>
         <EffectsTab />
       </TabPanel>
-      <TabPanel id="captions" className={styles.tabPanel}>
+      <TabPanel id="captions" className={`${styles.tabPanel} ${styles.scroll}`}>
         <Captions />
       </TabPanel>
     </Tabs>

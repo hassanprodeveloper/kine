@@ -63,6 +63,8 @@ test('Transcribe lists the segments; Remove model returns to Not downloaded', as
   await expect(grid.getByRole('row')).toHaveCount(2);
   await expect(grid).toContainText('Hello there, welcome to the film.');
   await expect(grid).toContainText('This is Kine.');
+  await grid.getByRole('row').nth(1).scrollIntoViewIfNeeded();
+  await expect(grid.getByRole('row').nth(1)).toBeInViewport();
   await editor.getByRole('button', { name: 'Remove model' }).click();
   await expect(editor.getByRole('group', { name: 'Model' }).getByText('Not downloaded')).toBeVisible();
 });

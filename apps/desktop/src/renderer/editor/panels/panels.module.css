@@ -270,3 +270,12 @@
   border-radius: var(--kit-radius-xl);
   padding: calc(var(--spacing-10) - 1px); /* kine-allow: hairline, border compensation */
 }
+
+/* E8-T01d: the Captions tab scrolls so every transcript segment is reachable; its children keep their height. */
+.scroll {
+  overflow-y: auto;
+}
+
+.scroll > * {
+  flex: 0 0 auto;
+}
