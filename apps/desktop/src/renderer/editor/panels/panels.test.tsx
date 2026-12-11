@@ -249,6 +249,26 @@ describe('TransformProperties (E6-T04)', () => {
     expect(el(1)).toMatchObject({ duration: 48 * F });
     expect(el(1).retime).toBeUndefined();
   });
+
+  it('Keep pitch: disabled at Speed 1, one undoable command that stores maintainPitch (E5-T04c)', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c1'));
+    const group = screen.getByRole('group', { name: 'Speed' });
+    const keep = () => within(group).getByRole('switch', { name: 'Keep pitch' }) as HTMLInputElement;
+    expect(keep().disabled).toBe(true);
+    const speed = within(group).getByRole('textbox', { name: 'Speed' });
+    fireEvent.change(speed, { target: { value: '2' } });
+    fireEvent.blur(speed);
+    expect(keep().disabled).toBe(false);
+    expect(within(group).getByText('Pitch follows speed')).toBeTruthy();
+    fireEvent.click(keep());
+    const rt = () => (store.getState().project.tracks.main.elements[1] as { retime?: { rate: number; maintainPitch?: boolean } }).retime;
+    expect(rt()).toEqual({ rate: 2, maintainPitch: true });
+    expect(within(group).getByText('Pitch kept')).toBeTruthy();
+    act(() => store.getState().undo());
+    expect(rt()).toEqual({ rate: 2 });
+  });
 });
 
 describe('Effects tab and Effects group (E7-T02c)', () => {

@@ -163,6 +163,7 @@ describe("editor project v5 audio fields (A-E5-2)", () => {
     expect([VOLUME_DB_MIN, VOLUME_DB_MAX, RETIME_MIN, RETIME_MAX]).toEqual([-60, 20, 0.01, 5]);
   });
   it("parses every new field", () => {
+    expect(ok([vid({ retime: { rate: 2, maintainPitch: true } })], [aud({ retime: { rate: 0.5, maintainPitch: false } })])).toBe(true); // E5-T04c
     expect(ok([vid({ volume: -12, retime: { rate: 2 }, sourceAudio: false })], [aud({ volume: 20, retime: { rate: 0.01 }, credit })])).toBe(true);
   });
   it("parses a document without the fields", () => {
@@ -171,6 +172,7 @@ describe("editor project v5 audio fields (A-E5-2)", () => {
   it.each([
     ["volume 21", vid({ volume: 21 })],
     ["volume -61", vid({ volume: -61 })],
+    ["maintainPitch not a boolean", vid({ retime: { rate: 2, maintainPitch: "yes" } })],
     ["rate 0", vid({ retime: { rate: 0 } })],
     ["rate 6", vid({ retime: { rate: 6 } })],
   ])("refuses %s", (_n, el) => {

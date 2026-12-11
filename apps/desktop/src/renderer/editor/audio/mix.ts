@@ -1,7 +1,7 @@
 // Audio mix model (E5-T02b, A-E5-3): which elements are audible, at which gain, over which span. Pure; preview and export share it.
 // Ported from opencut-classic (pinned cf5e79e9) apps/web/src/timeline/audio-state.ts (`clampDb`, `dBToLinear`).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
-import { sourceAt, rateOf } from './retime';
+import { sourceAt, rateOf, keepsPitch } from './retime';
 import { VOLUME_DB_MAX, VOLUME_DB_MIN, type EditorElement, type EditorProject } from '@kine/schema';
 
 export const dbToGain = (db: number): number => 10 ** (Math.max(VOLUME_DB_MIN, Math.min(VOLUME_DB_MAX, db)) / 20);
@@ -22,6 +22,8 @@ export interface AudioSpan {
   sourceFrom: number;
   /** Source ticks per timeline tick (E5-T04a). */
   rate: number;
+  /** Time-stretch instead of resample (E5-T04c). */
+  keepPitch: boolean;
 }
 
 export function audibleElements(project: EditorProject): Audible[] {
@@ -49,7 +51,7 @@ export function audioSpans(project: EditorProject, from: number, to: number): Au
     const timelineFrom = Math.max(from, element.startTime);
     const timelineTo = Math.min(to, element.startTime + element.duration);
     if (timelineFrom >= timelineTo) continue;
-    spans.push({ assetId: element.assetId, gain, timelineFrom, timelineTo, sourceFrom: sourceAt(element, timelineFrom), rate: rateOf(element) });
+    spans.push({ assetId: element.assetId, gain, timelineFrom, timelineTo, sourceFrom: sourceAt(element, timelineFrom), rate: rateOf(element), keepPitch: keepsPitch(element) });
   }
   return spans;
 }

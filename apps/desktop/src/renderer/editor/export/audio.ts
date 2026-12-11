@@ -4,6 +4,7 @@ import { RENDER_CHANNELS, RENDER_SAMPLE_RATE, type RenderTarget } from '@kine/sc
 import { TICKS_PER_SECOND, type EditorProject } from '@kine/schema';
 import type { AudioChunk, ClipSource } from '../playback/decoder';
 import { audioSpans } from '../audio/mix';
+import { stretchPcm } from '../audio/stretch';
 import { audioWindows } from './frames';
 
 /** One chunk as 48 kHz stereo planar floats, played at `rate` (one resample step: sample rate, channels and speed together). */
@@ -48,7 +49,8 @@ export async function renderAudio(
       const hi = sampleAt(span.timelineTo) - base;
       for await (const chunk of chunks) {
         signal.throwIfAborted();
-        const [l, r] = await resample(chunk, span.rate);
+        // Keep pitch (E5-T04c): convert at rate 1, then time-stretch to the span's rate, per chunk.
+        const [l, r] = span.keepPitch ? stretchPcm(await resample(chunk, 1), RENDER_SAMPLE_RATE, span.rate) : await resample(chunk, span.rate);
         const start = lo + Math.round(((chunk.timestamp - srcFrom) / span.rate) * RENDER_SAMPLE_RATE);
         for (let j = Math.max(0, lo - start); j < l.length; j++) {
           const at = start + j;

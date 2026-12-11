@@ -55,11 +55,17 @@ describe('audioSpans', () => {
   });
   it('clips to the window and computes sourceFrom', () => {
     const s = audioSpans(proj([vid({ startTime: 100, trimStart: 40 })]), 300, 2000);
-    expect(s).toEqual([{ assetId: 'a', gain: 1, timelineFrom: 300, timelineTo: 1100, sourceFrom: 240, rate: 1 }]);
+    expect(s).toEqual([{ assetId: 'a', gain: 1, timelineFrom: 300, timelineTo: 1100, sourceFrom: 240, rate: 1, keepPitch: false }]);
   });
   it('rate 2: the source span doubles and sourceFrom follows the rate', () => {
     const s = audioSpans(proj([vid({ startTime: 100, trimStart: 40, duration: 500, retime: { rate: 2 } })]), 300, 2000);
-    expect(s).toEqual([{ assetId: 'a', gain: 1, timelineFrom: 300, timelineTo: 600, sourceFrom: 440, rate: 2 }]);
+    expect(s).toEqual([{ assetId: 'a', gain: 1, timelineFrom: 300, timelineTo: 600, sourceFrom: 440, rate: 2, keepPitch: false }]);
+  });
+  it('Keep pitch is set only for a retimed clip with maintainPitch (E5-T04c)', () => {
+    const on = audioSpans(proj([vid({ startTime: 0, duration: 500, retime: { rate: 2, maintainPitch: true } })]), 0, 2000);
+    expect(on[0]!.keepPitch).toBe(true);
+    const off = audioSpans(proj([vid({ startTime: 0, duration: 500, retime: { rate: 2 } })]), 0, 2000);
+    expect(off[0]!.keepPitch).toBe(false);
   });
   it('skips elements outside the window', () => {
     expect(audioSpans(proj([vid()]), 1000, 2000)).toEqual([]);

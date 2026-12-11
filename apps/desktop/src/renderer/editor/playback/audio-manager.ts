@@ -5,6 +5,7 @@
 import { TICKS_PER_SECOND, type EditorProject } from '@kine/schema';
 import type { PlaybackDecoder } from './decoder';
 import { audioSpans } from '../audio/mix';
+import { stretchPcm } from '../audio/stretch';
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
@@ -62,16 +63,29 @@ export class AudioManager {
           // Timeline time of this chunk's start, in seconds from `fromTicks`.
           const at = startAt + (span.timelineFrom + (c.timestamp * TICKS_PER_SECOND - span.sourceFrom) / span.rate - fromTicks) / TICKS_PER_SECOND;
           const node = this.context.createBufferSource();
-          node.buffer = c.buffer;
-          node.playbackRate.value = span.rate;
+          const buffer = span.keepPitch ? this.stretched(c.buffer, span.rate) : c.buffer;
+          node.buffer = buffer;
+          node.playbackRate.value = span.keepPitch ? 1 : span.rate;
           node.connect(gain);
-          const skip = Math.max(0, this.context.currentTime - at) * span.rate; // buffer seconds
-          if (skip >= c.duration) continue;
+          const played = span.keepPitch ? 1 : span.rate; // buffer seconds per context second
+          const skip = Math.max(0, this.context.currentTime - at) * played;
+          if (skip >= buffer.duration) continue;
           node.start(Math.max(at, this.context.currentTime), skip);
           this.nodes.push(node);
         }
       }),
     );
+  }
+
+  /** Keep pitch (E5-T04c): a pre-rendered pitch-keeping copy of the chunk, played at rate 1. */
+  private stretched(buffer: AudioBuffer, rate: number): AudioBuffer {
+    const channels = Math.min(2, buffer.numberOfChannels);
+    const l = buffer.getChannelData(0);
+    const [sl, sr] = stretchPcm([l, channels > 1 ? buffer.getChannelData(1) : l], buffer.sampleRate, rate);
+    const out = this.context.createBuffer(channels, sl.length, buffer.sampleRate);
+    out.copyToChannel(sl as Float32Array<ArrayBuffer>, 0);
+    if (channels > 1) out.copyToChannel(sr as Float32Array<ArrayBuffer>, 1);
+    return out;
   }
 
   dispose(): void {

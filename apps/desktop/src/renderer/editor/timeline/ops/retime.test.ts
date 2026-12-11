@@ -3,7 +3,7 @@
 import { EditorProjectSchema, TICKS_PER_SECOND as S, emptyEditorProject, type EditorElement, type EditorProject } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import type { EditContext } from '../../commands/types';
-import { setRateCommand } from './retime';
+import { setKeepPitchCommand, setRateCommand } from './retime';
 
 const ctx: EditContext = { fps: 24, currentTime: 0, selectedIds: [] };
 const base = (id: string, startTime: number, duration: number) => ({ id, name: id, startTime, duration, trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto' as const });
@@ -50,5 +50,31 @@ describe('setRateCommand', () => {
     const same = setRateCommand('a', 1, project(), false);
     if ('error' in same) throw new Error('unexpected');
     expect(same.apply(project(), ctx)).toBeNull();
+  });
+});
+
+describe('setKeepPitchCommand (E5-T04c)', () => {
+  const retimed = (): EditorProject => {
+    const p = project();
+    Object.assign(p.tracks.audio[0]!.elements[0]!, { retime: { rate: 2 }, duration: S });
+    return p;
+  };
+  it('on stores maintainPitch, off removes it; duration unchanged; schema-valid', () => {
+    const on = setKeepPitchCommand('t', true).apply(retimed(), ctx)!;
+    expect(on.project.tracks.audio[0]!.elements[0]).toMatchObject({ duration: S, retime: { rate: 2, maintainPitch: true } });
+    expect(() => EditorProjectSchema.parse(on.project)).not.toThrow();
+    const off = setKeepPitchCommand('t', false).apply(on.project, ctx)!;
+    expect((off.project.tracks.audio[0]!.elements[0] as { retime: object }).retime).toEqual({ rate: 2 });
+  });
+  it('does nothing at rate 1 (no retime), for the same value or an unknown id', () => {
+    expect(setKeepPitchCommand('t', true).apply(project(), ctx)).toBeNull();
+    expect(setKeepPitchCommand('t', false).apply(retimed(), ctx)).toBeNull();
+    expect(setKeepPitchCommand('zz', true).apply(retimed(), ctx)).toBeNull();
+  });
+  it('a later rate change keeps the flag', () => {
+    const p = setKeepPitchCommand('t', true).apply(retimed(), ctx)!.project;
+    const cmd = setRateCommand('t', 4, p, false);
+    if ('error' in cmd) throw new Error('unexpected');
+    expect(cmd.apply(p, ctx)!.project.tracks.audio[0]!.elements[0]).toMatchObject({ retime: { rate: 4, maintainPitch: true } });
   });
 });

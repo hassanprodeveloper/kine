@@ -1,11 +1,12 @@
 // Audio properties (E5-T02c, A-E5-3, A-E5-4, A-E6-9): Volume (dB) and Mute for a video or audio clip; a video whose audio was extracted shows Recover audio instead.
 // E5-T04a (A-E5-6, A-E5-7): the Speed group, a rate from 0.01 to 5 whose duration change is one command.
+// E5-T04c: Keep pitch (enabled when Speed is not 1), one command; the caption says which way the pitch goes.
 import { RETIME_MAX, RETIME_MIN, type EditorElement } from '@kine/schema';
 import { useState } from 'react';
 import { Button, Heading, NumberField, Switch, Text } from '../../../ui/kit';
 import { recoverAudioCommand, updateAudioCommand } from '../../audio/extract';
-import { rateOf } from '../../audio/retime';
-import { setRateCommand } from '../../timeline/ops/retime';
+import { keepsPitch, rateOf } from '../../audio/retime';
+import { setKeepPitchCommand, setRateCommand } from '../../timeline/ops/retime';
 import { useEditor, useEditorStore } from '../../store/context';
 import styles from '../panels.module.css';
 
@@ -21,6 +22,7 @@ export default function AudioProperties({ element }: { element: Extract<EditorEl
   const [noRoom, setNoRoom] = useState(false);
   const volume = element.volume ?? 0;
   const rate = rateOf(element);
+  const kept = keepsPitch(element);
   const extracted = element.type === 'video' && element.sourceAudio === false;
   const speed = (
     <div role="group" aria-labelledby={`speed-${element.id}`} className={styles.group}>
@@ -30,7 +32,7 @@ export default function AudioProperties({ element }: { element: Extract<EditorEl
         minValue={0}
         maxValue={RETIME_MAX}
         step={0.05}
-        description="Pitch follows speed"
+        description={kept ? 'Pitch kept' : 'Pitch follows speed'}
         formatOptions={RATE}
         isInvalid={noRoom}
         errorMessage="Not enough room on the track"
@@ -46,6 +48,7 @@ export default function AudioProperties({ element }: { element: Extract<EditorEl
           }
         }}
       />
+      <Switch isDisabled={rate === 1} isSelected={kept} onChange={(on) => execute(setKeepPitchCommand(element.id, on))}>Keep pitch</Switch>
     </div>
   );
   return (

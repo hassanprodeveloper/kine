@@ -30,13 +30,32 @@ export function setRateCommand(id: string, rate: number, project: EditorProject,
       const t = trackList(out).find((x) => x.id === track.id)!;
       t.elements = t.elements.map((e): EditorElement => {
         if (e.id === id && (e.type === 'video' || e.type === 'audio')) {
-          const out = { ...e, duration, retime: { rate: next } };
+          const out = { ...e, duration, retime: { ...e.retime, rate: next } };
           if (next === 1) delete (out as { retime?: unknown }).retime;
           return out as EditorElement;
         }
         return ripple && e.startTime >= end ? { ...e, startTime: Math.max(0, e.startTime + delta) } : e;
       });
       return { project: out, targets: [id] };
+    },
+  };
+}
+
+/** Switch Keep pitch on or off for a retimed clip: one undoable command, no duration change. */
+export function setKeepPitchCommand(id: string, on: boolean): Command {
+  return {
+    label: 'Keep pitch',
+    apply(p) {
+      const out = structuredClone(p);
+      let hit = false;
+      for (const t of trackList(out)) {
+        t.elements = t.elements.map((e): EditorElement => {
+          if (e.id !== id || (e.type !== 'video' && e.type !== 'audio') || e.retime === undefined || (e.retime.maintainPitch === true) === on) return e;
+          hit = true;
+          return { ...e, retime: on ? { rate: e.retime.rate, maintainPitch: true } : { rate: e.retime.rate } };
+        });
+      }
+      return hit ? { project: out, targets: [id] } : null;
     },
   };
 }

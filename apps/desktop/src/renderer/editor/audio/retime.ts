@@ -8,10 +8,13 @@ export interface RetimeSpan {
   startTime: number;
   duration: number;
   trimStart: number;
-  retime?: { rate: number } | undefined;
+  retime?: { rate: number; maintainPitch?: boolean | undefined } | undefined;
 }
 
 export const rateOf = (e: { retime?: { rate: number } | undefined }): number => e.retime?.rate ?? 1;
+
+/** Keep pitch (E5-T04c): the clip's audio is time-stretched instead of resampled. Only meaningful when the rate is not 1. */
+export const keepsPitch = (e: { retime?: { rate: number; maintainPitch?: boolean | undefined } | undefined }): boolean => e.retime?.maintainPitch === true && rateOf(e) !== 1;
 
 export const clampRate = (rate: number): number => (!Number.isFinite(rate) || rate <= 0 ? 1 : Math.min(RETIME_MAX, Math.max(RETIME_MIN, rate)));
 

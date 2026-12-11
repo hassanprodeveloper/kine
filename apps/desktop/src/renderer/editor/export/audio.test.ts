@@ -59,6 +59,14 @@ describe('renderAudio mix', () => {
     expect(seen).toEqual([2]);
     expect(out[0]![0]).toBe(Math.round(0.4 * 32767));
   });
+  it('Keep pitch: the chunk is converted at rate 1 and stretched to the span length (E5-T04c)', async () => {
+    const seen: number[] = [];
+    const spy: Resample = async (c, rate) => { seen.push(rate); return resample(c, rate); };
+    const out: Int16Array[] = [];
+    await renderAudio(proj([vid('1', 'a', { duration: TICKS_PER_SECOND / 2, retime: { rate: 2, maintainPitch: true } })]), target, source, async (pcm) => void out.push(new Int16Array(pcm)), new AbortController().signal, spy);
+    expect(seen).toEqual([1]);
+    expect(out[0]!.some((v) => v !== 0)).toBe(true);
+  });
   it('a muted track writes silence', async () => {
     const [w] = await run(proj([vid('1', 'a')], { muted: true }));
     expect(w!.every((s) => s === 0)).toBe(true);

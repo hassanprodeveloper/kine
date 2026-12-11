@@ -63,7 +63,7 @@ export const defaultTextStyle = (): EditorTextStyle => ({
   background: { enabled: false, color: "#000000", cornerRadius: 0, paddingX: 30, paddingY: 42, offsetX: 0, offsetY: 0 },
 });
 
-export const EditorRetimeSchema = z.strictObject({ rate: z.number().finite().min(RETIME_MIN).max(RETIME_MAX) });
+export const EditorRetimeSchema = z.strictObject({ rate: z.number().finite().min(RETIME_MIN).max(RETIME_MAX), maintainPitch: z.boolean().optional() });
 export type EditorRetime = z.infer<typeof EditorRetimeSchema>;
 export const EditorCreditSchema = z.strictObject({
   source: z.literal("freesound"),

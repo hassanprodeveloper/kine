@@ -5,10 +5,36 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const MOD = 'ControlOrMeta';
 const TPS = 120_000;
-type El = { name: string; startTime: number; duration: number; trimStart: number; retime?: { rate: number } };
+type El = { name: string; startTime: number; duration: number; trimStart: number; retime?: { rate: number; maintainPitch?: boolean } };
 type Save = { type: string; payload: { project: { tracks: { main: { elements: El[] }; audio: { elements: El[] }[] } } } };
 const saves = (page: Page) => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Save[] }).__kineFixtureCommands.filter((c) => c.type === 'editor.save'));
 const num = async (l: Locator, a: string) => Number(await l.getAttribute(a));
+
+test('keep pitch: enabled only off speed 1, saves maintainPitch, undoable (E5-T04c)', async ({ page }) => {
+  await page.goto('/?fixture=editor-audio&source=live');
+  const editor = page.getByRole('region', { name: 'Video editor' });
+  const timeline = editor.getByRole('region', { name: 'Timeline' });
+  const props = editor.getByRole('region', { name: 'Properties' });
+  await expect(timeline.getByRole('button', { name: /^S\d{3}_SH\d{2}_T\d{2}/ }).first()).toBeVisible({ timeout: 15_000 });
+  await timeline.getByRole('button', { name: /^Tone\b/ }).click();
+  const keep = props.getByRole('switch', { name: 'Keep pitch' });
+  await expect(keep).toBeDisabled();
+  const speed = props.getByRole('textbox', { name: 'Speed' });
+  await speed.fill('2');
+  await speed.press('Enter');
+  await expect(keep).toBeEnabled();
+  const toneSaved = async () => (await saves(page)).at(-1)!.payload.project.tracks.audio[0]!.elements.find((e) => e.name === 'Tone')!;
+  await keep.click({ force: true });
+  await expect(props.getByText('Pitch kept')).toBeVisible();
+  await expect.poll(async () => (await toneSaved()).retime).toEqual({ rate: 2, maintainPitch: true });
+  await timeline.getByRole('group', { name: 'Timeline tracks' }).focus();
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(async () => (await toneSaved()).retime).toEqual({ rate: 2 });
+  await expect(keep).not.toBeChecked();
+  await speed.fill('1');
+  await speed.press('Enter');
+  await expect(keep).toBeDisabled();
+});
 
 test('speed: duration follows, no room, ripple, undo, split keeps source', async ({ page }) => {
   await page.goto('/?fixture=editor-audio&source=live');
