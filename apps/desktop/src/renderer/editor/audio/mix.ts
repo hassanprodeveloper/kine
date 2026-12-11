@@ -1,12 +1,9 @@
 // Audio mix model (E5-T02b, A-E5-3): which elements are audible, at which gain, over which span. Pure; preview and export share it.
 // Ported from opencut-classic (pinned cf5e79e9) apps/web/src/timeline/audio-state.ts (`clampDb`, `dBToLinear`).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
-import type { EditorElement, EditorProject } from '@kine/schema';
+import { VOLUME_DB_MAX, VOLUME_DB_MIN, type EditorElement, type EditorProject } from '@kine/schema';
 
-export const DB_MIN = -60;
-export const DB_MAX = 20;
-
-export const dbToGain = (db: number): number => 10 ** (Math.max(DB_MIN, Math.min(DB_MAX, db)) / 20);
+export const dbToGain = (db: number): number => 10 ** (Math.max(VOLUME_DB_MIN, Math.min(VOLUME_DB_MAX, db)) / 20);
 
 type Track = EditorProject['tracks']['main'];
 export interface Audible {
