@@ -2,7 +2,7 @@
 import { videoUrl } from '../media/url';
 import type { ImageBitmapLike } from './draw';
 
-/** The original image: no variant, no ?v= (03 :248). The editor resolver hook, when set, answers first; \`videoUrl\` falls back to the proxy variant, which is swapped for the original. */
+/** The original image: no variant, no ?v= (03 :248). The editor resolver hook, when set, answers first; `videoUrl` falls back to the proxy variant, which is swapped for the original. */
 export function imageUrl(projectId: string, assetId: string): string {
   const url = videoUrl(projectId, assetId);
   return url.endsWith('?v=proxy') ? `app-media://p/${projectId}/${assetId}` : url;
