@@ -18,7 +18,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-effects', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -738,6 +738,18 @@ describe('editor-overlays seed (E6-T01d)', () => {
     expect(g).toMatchObject({ definitionId: 'rectangle', params: { fill: hexColor(0xff0000) }, transform: { x: -600 } });
     expect(t).toMatchObject({ content: 'Title', transform: { y: 400 } });
     expect(i).toMatchObject({ assetId: 'img-fixture', opacity: 0.8, transform: { rotate: 15 } });
+  });
+});
+
+describe('editor-effects seed (E7-T02c)', () => {
+  const project = EditorProjectSchema.parse(LIVE_SEEDS['editor-effects']!.editorAssembled);
+  it('is editor-overlays plus a Blur 30 effect on the rectangle and a blur background', () => {
+    const rect = project.tracks.overlay[0]!.elements.find((e) => e.id === 'ov-graphic')!;
+    expect(rect).toMatchObject({ effects: [{ id: 'blur-1', type: 'blur', params: { intensity: 30 }, enabled: true }] });
+    expect(project.background).toEqual({ type: 'blur', intensity: 10 });
+    const plain = EditorProjectSchema.parse(LIVE_SEEDS['editor-overlays']!.editorAssembled);
+    expect(project.tracks.overlay[0]!.elements.map((e) => e.id)).toEqual(plain.tracks.overlay[0]!.elements.map((e) => e.id));
+    expect(plain.background).toBeUndefined();
   });
 });
 

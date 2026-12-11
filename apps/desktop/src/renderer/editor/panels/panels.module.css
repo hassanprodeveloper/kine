@@ -81,6 +81,11 @@
   overflow: auto;
 }
 
+.props .props {
+  flex: 0 0 auto; /* E7-T02c: a nested group list keeps its height; the outer list scrolls */
+  overflow: visible;
+}
+
 .clipName {
   margin: 0;
   font: inherit;
@@ -190,13 +195,19 @@
   text-align: center;
 }
 
-/* E6-T03: four tabs fit the panel: the tab padding is one spacing step each side (the four labels need 213 of the 216 px content width) and the list never scrolls. */
+/* E6-T03: the tab padding is one spacing step each side (four labels need 213 of the 216 px content width); E7-T02c: the fifth tab, Effects, wraps to a second row, so the list never scrolls. */
+.tabList.tabList {
+  flex-wrap: wrap;
+  overflow-x: clip;
+}
+
 .tab.tab {
   padding: var(--spacing-2) var(--spacing-1);
 }
 
 /* E6-T04: the Transform group: a column of fields on the 4 px scale, the same gap as the other Properties groups. */
 .group {
+  contain: layout; /* E7-T02c: the kit Select's hidden native select is position: fixed; layout containment keeps it inside its group */
   display: flex;
   flex-direction: column;
   gap: var(--spacing-3);
@@ -208,4 +219,21 @@
   font: inherit;
   font-weight: 600;
   color: var(--text);
+}
+
+/* E7-T02c: an effect's switch and its remove button share one row; the Effects tab row stacks its name over two buttons on the 4 px scale. */
+.effectRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.effectItem.effectItem {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2);
 }

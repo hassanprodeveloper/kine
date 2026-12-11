@@ -119,7 +119,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
         {element.name}
         {state === null ? null : <VolumeX aria-hidden size={12} style={{ marginLeft: 'var(--spacing-1)', verticalAlign: 'middle' }} />}
       </Text>
-      {element.type === 'audio' ? <Waveform element={element} projectId={projectId} width={width} onState={setWaveform} /> : <Filmstrip element={element} projectId={projectId} width={width} />}
+      {element.type === 'audio' ? <Waveform element={element} projectId={projectId} width={width} onState={setWaveform} /> : element.type === 'effect' ? null : <Filmstrip element={element} projectId={projectId} width={width} />}
       <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
       <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />
     </div>

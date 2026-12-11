@@ -5,11 +5,13 @@ import { useStore } from 'zustand';
 import { getKine } from '../../kine';
 import { kineStore } from '../../store';
 import { Button, FormMessage, GridList, GridListHeader, GridListItem, GridListSection, SearchField, Tab, TabList, TabPanel, Tabs, Text } from '../../ui/kit';
+import { addEffect, insertEffectLayer } from '../effects/commands';
+import { effectDefinitions } from '../effects/definitions';
 import { buildGraphicPreviewUrl, getGraphicDefinition, registerDefaultGraphics, graphicsRegistry } from '../render/graphics';
 import { shapesProvider } from '../render/stickers/providers/shapes';
 import type { StickerItem } from '../render/stickers/types';
 import { posterUrl } from '../media/url';
-import { allElements, sceneOf } from '../store/selectors';
+import { allElements, elementById, sceneOf } from '../store/selectors';
 import { useEditor, useEditorStore } from '../store/context';
 import { graphicElement, imageElement, imageName, insertElementCommand, stickerElement } from '../overlays/elements';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
@@ -152,17 +154,37 @@ function GraphicsTab() {
   return <PreviewGrid label="Graphics" items={items} onInsert={(id) => execute(insertElementCommand(graphicElement(id)))} />;
 }
 
+/** The Effects tab (E7-T02c): one row per effect with "Add <Name> to clip" (needs a visual element selected) and "Add <Name> layer". */
+function EffectsTab() {
+  const ready = useEditor((s) => s.status === 'ready');
+  const execute = useEditor((s) => s.execute);
+  const selected = useEditor((s) => (s.selectedId === null ? undefined : elementById(s.project, s.selectedId)));
+  const visual = selected !== undefined && ['video', 'image', 'text', 'sticker', 'graphic'].includes(selected.type);
+  return (
+    <GridList aria-label="Effects" layout="stack" selectionMode="none" className={`react-aria-GridList ${styles.list}`}>
+      {Object.values(effectDefinitions).map((d) => (
+        <GridListItem key={d.type} id={d.type} textValue={d.name} className={`react-aria-GridListItem ${styles.effectItem}`}>
+          <Text className={styles.name}>{d.name}</Text>
+          <Button variant="secondary" isDisabled={!ready || !visual} onPress={() => selected !== undefined && execute(addEffect(selected.id, d.type))}>{`Add ${d.name} to clip`}</Button>
+          <Button variant="secondary" isDisabled={!ready} onPress={() => execute(insertEffectLayer(d.type))}>{`Add ${d.name} layer`}</Button>
+        </GridListItem>
+      ))}
+    </GridList>
+  );
+}
+
 /** The Media panel (E6-T02, E6-T03): the clip list with "Add image…", a Text tab, and the Stickers and Graphics grids; every insert is one undoable command at the playhead (A-E6-7). */
 export default function MediaPanel() {
   const ready = useEditor((s) => s.status === 'ready');
   const execute = useEditor((s) => s.execute);
   return (
     <Tabs className={styles.tabs}>
-      <TabList aria-label="Media panel">
+      <TabList aria-label="Media panel" className={`react-aria-TabList ${styles.tabList}`}>
         <Tab id="media" className={`react-aria-Tab ${styles.tab}`}>Media</Tab>
         <Tab id="text" className={`react-aria-Tab ${styles.tab}`}>Text</Tab>
         <Tab id="stickers" className={`react-aria-Tab ${styles.tab}`}>Stickers</Tab>
         <Tab id="graphics" className={`react-aria-Tab ${styles.tab}`}>Graphics</Tab>
+        <Tab id="effects" className={`react-aria-Tab ${styles.tab}`}>Effects</Tab>
       </TabList>
       <TabPanel id="media" className={styles.tabPanel}>
         <AddImage />
@@ -176,6 +198,9 @@ export default function MediaPanel() {
       </TabPanel>
       <TabPanel id="graphics" className={styles.tabPanel}>
         <GraphicsTab />
+      </TabPanel>
+      <TabPanel id="effects" className={styles.tabPanel}>
+        <EffectsTab />
       </TabPanel>
     </Tabs>
   );

@@ -67,6 +67,13 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `media/waveform-summary.ts` | `apps/desktop/src/renderer/editor/audio/waveform.ts` | E5-T03b | `computePeakBuckets` → `summarize` (100 buckets per second, `round(peak × 255)`, `null` above 360 000 peaks, an `EditorWaveform` result) and `buildWaveformSampleBuckets` → `bucketsForClip` over integer ticks and the clip's `trimStart` |
 | `timeline/audio-separation/index.ts` | `apps/desktop/src/renderer/editor/audio/extract.ts` | E5-T02c | extract and recover as pure `Command`s over the Kine project (A-E5-4); the audio element copies timing, volume, retime and muted; first free audio track else a new one; `updateAudioCommand` (volume, muted) is new |
 | `retime/rate.ts`, `retime/resolve.ts` | `apps/desktop/src/renderer/editor/audio/retime.ts` | E5-T04a | `rateOf`, `clampRate` (0.01..5), `sourceAt`, `sourceSpan`, `durationForRate` over integer ticks with a frame-snapped duration; no keyframed rate curves; `timeline/ops/retime.ts` applies it as one `Command` (A-E5-6, A-E5-7) |
+| `effects/definitions/blur.ts`, `effects/registry.ts` | `apps/desktop/src/renderer/editor/effects/definitions.ts` | E7-T02b | blur definition and registry only; shader/passes dropped |
+| `effects/definitions/blur.ts` `intensityToSigma` | `apps/desktop/src/renderer/editor/effects/passes.ts` | E7-T02b | `blurSigma`, `canvasFilter` for the canvas path |
+| `nodes/effect-layer-node.ts` | `apps/desktop/src/renderer/editor/render/nodes/effect-layer-node.ts` | E7-T02b | extends VisualNode so `resolveFrame` finds it by time |
+| `nodes/{color,blur-background}-node.ts` | `apps/desktop/src/renderer/editor/render/nodes/background-node.ts` | E7-T02b | one node class, `kind` colour/blur |
+| `visual-node.ts`, `scene-builder.ts:168-268`, `canvas-renderer.ts` | `apps/desktop/src/renderer/editor/render/nodes/visual-node.ts`, `scene.ts`, `draw.ts` | E7-T02b | effects field, background first, layered canvas draw |
+| `commands/timeline/element/effects/*`, `timeline/placement` (effect layer) | `apps/desktop/src/renderer/editor/effects/commands.ts` | E7-T02c | add, remove, enable and params edits as pure `Command`s keyed by element and effect id; effect layer placed like `overlays/insert.ts` (A-E6-7); `setBackground` is new |
+| `effects/components/{effects-tab,assets-view}.tsx`, `background/blur.ts` | `apps/desktop/src/renderer/editor/panels/MediaPanel.tsx` (Effects tab), `apps/desktop/src/renderer/editor/panels/properties/EffectsProperties.tsx` | E7-T02c | behaviour only (add to clip, add layer, intensity 0 to 100, background blur 0 to 500 step 10, default 10); UI rebuilt from kit components |
 
 ## Paths per slice
 

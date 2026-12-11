@@ -623,6 +623,17 @@ function editorOverlaysSeed(base: LiveSeed): LiveSeed {
   return { ...base, editorAssembled: project };
 }
 
+/** E7-T02c: `editor-overlays` plus a Blur 30 effect on the red rectangle and the film background `{type: 'blur', intensity: 10}`. */
+function editorEffectsSeed(base: LiveSeed): LiveSeed {
+  const project = structuredClone(base.editorAssembled);
+  if (project === undefined) throw new Error('live seed: editor-effects needs the assembled project');
+  const rect = project.tracks.overlay.flatMap((t) => t.elements).find((e) => e.id === 'ov-graphic');
+  if (rect?.type !== 'graphic') throw new Error('live seed: editor-effects needs the rectangle');
+  rect.effects = [{ id: 'blur-1', type: 'blur', params: { intensity: 30 }, enabled: true }];
+  project.background = { type: 'blur', intensity: 10 };
+  return { ...base, editorAssembled: project };
+}
+
 /**
  * E4-T04: `editor-film` on the render path. The fixture server cannot decode the placeholder media, so the clips are hidden and the main
  * track is muted: the renderer then has nothing to open and the recorded render calls run from `open` to `finish`.
@@ -1321,6 +1332,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // E6-T01d: `editor-film` plus an overlay track (graphic, sticker, text, image).
   'editor-audio': editorAudioSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-audio-cached': editorAudioCachedSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
+  'editor-effects': editorEffectsSeed(editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))))),
   'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },

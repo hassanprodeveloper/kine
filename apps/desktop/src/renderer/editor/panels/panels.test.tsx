@@ -248,3 +248,39 @@ describe('TransformProperties (E6-T04)', () => {
     expect(el(1).retime).toBeUndefined();
   });
 });
+
+describe('Effects tab and Effects group (E7-T02c)', () => {
+  it('Add Blur to clip is disabled without a visual selection; adding shows the switch and intensity 15; Remove clears it', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Effects' }));
+    expect(screen.getByRole('button', { name: 'Add Blur to clip' }).hasAttribute('disabled')).toBe(true);
+    act(() => store.getState().select('c1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Blur to clip' }));
+    expect(screen.getByRole('switch', { name: 'Blur enabled' })).toHaveProperty('checked', true);
+    expect((screen.getByRole('textbox', { name: 'Blur intensity' }) as HTMLInputElement).value).toBe('15');
+    fireEvent.click(screen.getByRole('switch', { name: 'Blur enabled' }));
+    expect(screen.getByRole('switch', { name: 'Blur enabled' })).toHaveProperty('checked', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Blur' }));
+    expect(screen.getByText('No effects')).toBeTruthy();
+  });
+
+  it('Add Blur layer inserts a selected effect clip; Properties shows its Intensity', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Effects' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Blur layer' }));
+    expect(store.getState().selectedId).toBe('effect-1');
+    expect(screen.getByRole('textbox', { name: 'Intensity' })).toBeTruthy();
+  });
+
+  it('nothing selected shows the Film group; Background Blur sets the project background', () => {
+    const { store, ui } = setup();
+    render(ui);
+    expect(screen.getByRole('group', { name: 'Film' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Background/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Blur' }));
+    expect(store.getState().project.background).toEqual({ type: 'blur', intensity: 10 });
+    expect(screen.getByRole('textbox', { name: 'Background blur' })).toBeTruthy();
+  });
+});

@@ -28,7 +28,7 @@ export interface ProjectPatch {
   /** Overlay or audio ids in order, per side, when the order of tracks present on both sides changed. */
   order: { kind: TrackKind; before: string[]; after: string[] }[];
   markers: Change<{ m: Marker; index: number }>[];
-  /** Every other top-level field, whole (today `excluded`). */
+  /** Every other top-level field, whole (`excluded`, and the project `background`: before/after value, absent when unset; E7-T02c). */
   other: { key: string; before: unknown; after: unknown }[];
 }
 export type PatchDirection = 'forward' | 'inverse';
@@ -165,7 +165,11 @@ export function applyPatch(project: EditorProject, patch: ProjectPatch, dir: Pat
   const mIns = patch.markers.map((c) => pick(c)).filter((t): t is { m: Marker; index: number } => t !== null).sort((a, b) => a.index - b.index);
   for (const t of mIns) p.markers.splice(Math.min(t.index, p.markers.length), 0, clone(t.m));
   const po = p as unknown as Record<string, unknown>;
-  for (const o of patch.other) po[o.key] = clone(dir === 'forward' ? o.after : o.before);
+  for (const o of patch.other) {
+    const v = dir === 'forward' ? o.after : o.before;
+    if (v === undefined) delete po[o.key];
+    else po[o.key] = clone(v);
+  }
   return p;
 }
 

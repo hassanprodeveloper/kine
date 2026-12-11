@@ -1,6 +1,7 @@
 import { EditorProjectSchema } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import { int, mutate, prng, randomProject } from './gen.test-util';
+import { hexColor } from '../render/graphics/params';
 import { applyPatch, diffProject, invertPatch, isEmpty } from './patch';
 
 describe('project patches (E3-T01b, A-E3-1, A-E3-2)', () => {
@@ -64,5 +65,27 @@ describe('project patches (E3-T01b, A-E3-1, A-E3-2)', () => {
     expect(res.tracks.main.elements.some((e) => e.id === 'img')).toBe(true);
     expect([res.tracks.main, ...res.tracks.overlay, ...res.tracks.audio].some((t) => t.elements.some((e) => e.id === 'snd'))).toBe(false);
     expect(EditorProjectSchema.safeParse(res).success).toBe(true);
+  });
+});
+
+describe('project background patch (E7-T02c, A-E3-2)', () => {
+  const project = () => EditorProjectSchema.parse({ version: 6, tracks: { main: { id: 'main', name: 'Main', muted: false, hidden: false, elements: [] }, overlay: [], audio: [] }, markers: [], excluded: [] });
+  it('diffs, applies and inverts a background change, including set and clear', () => {
+    const a = project();
+    const b = { ...project(), background: { type: 'blur' as const, intensity: 10 } };
+    const patch = diffProject(a, b);
+    expect(isEmpty(patch)).toBe(false);
+    expect(applyPatch(a, patch, 'forward').background).toEqual({ type: 'blur', intensity: 10 });
+    const back = applyPatch(b, patch, 'inverse');
+    expect('background' in back).toBe(false);
+    expect(applyPatch(b, invertPatch(patch), 'forward')).toEqual(back);
+    expect(() => EditorProjectSchema.parse(back)).not.toThrow();
+  });
+  it('rebases onto a project whose other ids changed', () => {
+    const a = project();
+    const b = { ...project(), background: { type: 'color' as const, color: hexColor(0x112233) } };
+    const patch = diffProject(a, b);
+    const moved = { ...project(), markers: [{ id: 'm', time: 0, label: 'x', sceneId: null }] };
+    expect(applyPatch(moved, patch, 'forward')).toMatchObject({ background: { color: hexColor(0x112233) }, markers: [{ id: 'm' }] });
   });
 });

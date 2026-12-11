@@ -7,6 +7,7 @@ import { usePlaceholderStatus } from '../timeline/Placeholder';
 import AudioProperties from './properties/AudioProperties';
 import GraphicProperties from './properties/GraphicProperties';
 import TextProperties from './properties/TextProperties';
+import EffectsProperties, { EffectLayerProperties, FilmProperties, hasEffects } from './properties/EffectsProperties';
 import TransformProperties, { hasTransform } from './properties/TransformProperties';
 import styles from './panels.module.css';
 
@@ -22,13 +23,24 @@ export default function PropertiesPanel() {
   const selectedId = useEditor((s) => s.selectedId);
   const el: EditorElement | undefined = selectedId === null ? undefined : elementById(project, selectedId);
   const status = usePlaceholderStatus(el?.type === 'placeholder' ? el.shotId : null);
-  if (el === undefined) return <Text className={styles.quiet}>Select a clip to see its properties</Text>;
+  if (el === undefined) {
+    return (
+      <div className={styles.props}>
+        <Text className={styles.quiet}>Select a clip to see its properties</Text>
+        <Separator className={styles.sep} />
+        <FilmProperties />
+      </div>
+    );
+  }
+  if (el.type === 'effect') return <EffectLayerProperties key={el.id} element={el} />;
 
   // The Transform group sits above the type-specific fields (E6-T04).
   if (el.type === 'text' || el.type === 'graphic') {
     return (
       <div className={styles.props}>
         <TransformProperties key={`t-${el.id}`} element={el} />
+        <Separator className={styles.sep} />
+        <EffectsProperties key={`e-${el.id}`} element={el} />
         <Separator className={styles.sep} />
         {el.type === 'text' ? <TextProperties key={el.id} element={el} /> : <GraphicProperties key={el.id} element={el} />}
       </div>
@@ -86,6 +98,12 @@ export default function PropertiesPanel() {
         <>
           <TransformProperties key={`t-${el.id}`} element={el} />
           <Separator className={styles.sep} />
+          {hasEffects(el) ? (
+            <>
+              <EffectsProperties key={`e-${el.id}`} element={el} />
+              <Separator className={styles.sep} />
+            </>
+          ) : null}
         </>
       ) : null}
       <dl className={styles.dl}>
