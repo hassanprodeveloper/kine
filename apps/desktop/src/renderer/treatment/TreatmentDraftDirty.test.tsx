@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { valid } from './TreatmentForm.test';
 import { TreatmentDialog } from './TreatmentDialog';
 
@@ -16,11 +16,20 @@ vi.mock('../ui/kit', async (orig) => ({
 }));
 
 describe('DUX2 Treatment dirty', () => {
+  // No globals: RTL does not auto-clean. Unmount and flush so no React work outlives jsdom.
+  afterEach(async () => {
+    cleanup();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  });
+
   it('opening the form (a draft) makes the modal dirty; Cancel makes it clean again', async () => {
     render(<TreatmentDialog projectId="p1" onClose={vi.fn()} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(seen.isDirty).toBe(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(seen.isDirty).toBe(false));
   });
 });
