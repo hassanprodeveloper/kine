@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorStoreProvider } from '../store/context';
 import { createEditorStore } from '../store/editor-store';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
+import { extractAudioCommand } from '../audio/extract';
 import MediaPanel from './MediaPanel';
 import PropertiesPanel, { shotTake } from './PropertiesPanel';
 import { hexColor, WHITE } from '../render/graphics/params';
@@ -200,5 +201,30 @@ describe('TransformProperties (E6-T04)', () => {
     fireEvent.blur(scale);
     const el = store.getState().project.tracks.main.elements[0] as { transform?: { scaleX: number; scaleY: number } };
     expect([el.transform?.scaleX, el.transform?.scaleY]).toEqual([1.5, 1.5]);
+  });
+
+  it('Audio group: Volume commits once per commit; Mute toggles; an extracted video offers Recover audio (E5-T02c)', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c0'));
+    const group = screen.getByRole('group', { name: 'Audio' });
+    const volume = within(group).getByRole('textbox', { name: 'Volume' });
+    fireEvent.change(volume, { target: { value: '-6' } });
+    expect(store.getState().canUndo).toBe(false);
+    fireEvent.blur(volume);
+    const el = () => store.getState().project.tracks.main.elements[0] as { volume?: number; muted: boolean; sourceAudio?: boolean };
+    expect(el().volume).toBe(-6);
+    act(() => store.getState().undo()); // one commit, one command
+    expect(el().volume).toBeUndefined();
+    act(() => store.getState().redo());
+    fireEvent.click(within(group).getByRole('switch', { name: 'Mute' }));
+    expect(el().muted).toBe(true);
+    act(() => store.getState().execute(extractAudioCommand('c0')));
+    expect(el().sourceAudio).toBe(false);
+    const after = screen.getByRole('group', { name: 'Audio' });
+    expect(within(after).getByText('Audio extracted to its own track')).toBeTruthy();
+    expect(within(after).queryByRole('textbox', { name: 'Volume' })).toBeNull();
+    fireEvent.click(within(after).getByRole('button', { name: 'Recover audio' }));
+    expect(el().sourceAudio).toBe(true);
   });
 });

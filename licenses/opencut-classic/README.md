@@ -62,6 +62,9 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `preview/element-bounds.ts` | `.../preview/transform/bounds.ts` | E6-T04 | behaviour only, written fresh: boxes through `render/geometry.ts` `nodeMatrix`; video and image contained, graphic 512, sticker 200, text measured |
 | `preview/hit-test.ts` | `.../preview/transform/hit-test.ts` | E6-T04 | behaviour only, written fresh: topmost visible element under a point in the A-E6-3 order |
 | `preview/controllers/transform-handle-controller.ts`, `preview/components/transform-handles.tsx` (behaviour) | `.../preview/transform/handles.ts`, `.../preview/TransformHandles.tsx` | E6-T04 | behaviour only, written fresh: move, uniform corner scale (min 0.01), rotate with 15 degree snap; UI rebuilt with tokens; snapping guides not ported |
+| `timeline/audio-state.ts` | `apps/desktop/src/renderer/editor/audio/mix.ts` | E5-T02b | `clampDb`, `dBToLinear`; listed here as E5-T02b's report asked |
+| `core/managers/audio-manager.ts` (gain path) | `apps/desktop/src/renderer/editor/playback/audio-manager.ts` | E5-T02b | one `GainNode` per scheduled element; listed here as E5-T02b's report asked |
+| `timeline/audio-separation/index.ts` | `apps/desktop/src/renderer/editor/audio/extract.ts` | E5-T02c | extract and recover as pure `Command`s over the Kine project (A-E5-4); the audio element copies timing, volume, retime and muted; first free audio track else a new one; `updateAudioCommand` (volume, muted) is new |
 
 ## Paths per slice
 

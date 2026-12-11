@@ -3,6 +3,7 @@ import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { kineStore, rightPanelFor } from '../../store';
 import { setTickerClock } from '../../store/ticker';
 import { setOpeningViewport } from '../../canvas/live/flow';
+import toneUrl from '../../../../../../tooling/fake-provider/media/tone.wav?url';
 import clipUrl from '../../../../../../tooling/fake-provider/media/clip.mp4?url';
 import { setEditorMediaResolver } from '../../editor/media/url';
 import { hexColor } from '../../editor/render/graphics/params';
@@ -116,7 +117,7 @@ export default function LiveFixture({ name }: { name: string }) {
   // E1-T02b (A-E1-6): every editor video asset plays clip.mp4.
   useLayoutEffect(() => {
     // E6-T01d: the still image `img-fixture` is a generated PNG (CSP allows data:).
-    setEditorMediaResolver((_projectId, assetId) => (assetId === 'img-fixture' ? fixtureImageUrl() : clipUrl));
+    setEditorMediaResolver((_projectId, assetId) => (assetId === 'img-fixture' ? fixtureImageUrl() : assetId === 'audio-fixture' ? toneUrl : clipUrl));
     return () => setEditorMediaResolver(null);
   }, []);
   if (ok === null) return null;

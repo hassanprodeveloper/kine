@@ -2,6 +2,7 @@
 // A div with role="button" and Enter/Space handling, not the kit ToggleButton: the kit button is a fixed-size control face, a clip is an absolutely positioned block of arbitrary width.
 import type { EditorElement } from '@kine/schema';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { VolumeX } from 'lucide-react';
 import { Text } from '../../ui/kit';
 import type { ElementInteraction } from './element-interaction';
 import type { ResizeInteraction } from './resize-interaction';
@@ -10,7 +11,7 @@ import { loadThumbnails } from '../media/thumbnails';
 import { posterUrl } from '../media/url';
 import styles from './Timeline.module.css';
 import { TRACK_HEIGHT_PX } from './layout';
-import { clipFill } from './theme';
+import { clipFill, TIMELINE_TRACK_THEME } from './theme';
 import { TICKS_PER_SECOND } from '@kine/schema';
 
 /** Kine's clips are 16:9 frames; the strip crops to the slot (`object-fit: cover`). */
@@ -72,6 +73,13 @@ function Filmstrip({ element, projectId, width }: { element: EditorElement; proj
   );
 }
 
+/** The clip's accessible suffix: muted, or its audio moved to its own track (E5-T02c). */
+function audioState(element: EditorElement): string | null {
+  if (element.type === 'video' && element.sourceAudio === false) return 'audio extracted';
+  if ((element.type === 'video' || element.type === 'audio') && element.muted) return 'muted';
+  return null;
+}
+
 export function TimelineClip({ element, projectId, left, width, scene, selected, onSelect, interaction, drag, resize, onNudgeEdge }: TimelineClipProps) {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -79,12 +87,15 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       onSelect(element.id, e.key === 'Enter' && e.shiftKey ? 'toggle' : 'replace');
     }
   };
+  const state = audioState(element);
+  const label = scene === null ? element.name : `${element.name}, ${scene}`;
+  const fill = element.type === 'audio' ? TIMELINE_TRACK_THEME.audio.fill : clipFill(element.type);
   return (
     <div
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={scene === null ? element.name : `${element.name}, ${scene}`}
+      aria-label={state === null ? label : `${label}, ${state}`}
       data-clip-id={element.id}
       data-start={element.startTime}
       data-duration={element.duration}
@@ -101,8 +112,11 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       onPointerCancel={() => interaction.cancel()}
       onKeyDown={key}
     >
-      <Text className={styles.clipName} style={clipFill(element.type) === null ? undefined : ({ '--clip-fill': clipFill(element.type) } as React.CSSProperties)}>{element.name}</Text>
-      <Filmstrip element={element} projectId={projectId} width={width} />
+      <Text className={styles.clipName} style={fill === null ? undefined : ({ '--clip-fill': fill } as React.CSSProperties)}>
+        {element.name}
+        {state === null ? null : <VolumeX aria-hidden size={12} style={{ marginLeft: 'var(--spacing-1)', verticalAlign: 'middle' }} />}
+      </Text>
+      {element.type === 'audio' ? null : <Filmstrip element={element} projectId={projectId} width={width} />}
       <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
       <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />
     </div>

@@ -49,11 +49,11 @@ test('keyboard: select, split, undo, then the clip menu, delete and restore', as
   const menu = page.getByRole('menu', { name: 'Clip menu' });
   await expect(menu).toBeVisible();
   const items = menu.getByRole('menuitem');
-  const labels = ['Split at playhead', 'Split and remove left', 'Split and remove right', 'Delete', 'Select all', 'Toggle marker at playhead'];
+  const labels = ['Split at playhead', 'Split and remove left', 'Split and remove right', 'Delete', 'Extract audio', 'Select all', 'Toggle marker at playhead'];
   await expect(items).toHaveCount(labels.length);
   for (const [i, l] of labels.entries()) {
     await expect(items.nth(i)).toContainText(l);
-    expect(((await items.nth(i).locator('kbd').textContent()) ?? '').length).toBeGreaterThan(0);
+    if (l !== 'Extract audio') expect(((await items.nth(i).locator('kbd').textContent()) ?? '').length).toBeGreaterThan(0); // E5-T02c: Extract audio has no key
   }
   await menu.getByRole('menuitem', { name: /^Delete/ }).click();
   await expect(timeline.getByRole('button', { name, exact: true })).toHaveCount(0);

@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from 'react';
 import { Keyboard, Menu, MenuItem, MenuSection, Popover, Separator, Text } from '../../ui/kit';
 import { useEditor, useEditorStore } from '../store/context';
 import { allElements } from '../store/selectors';
+import { extractAudioCommand, recoverAudioCommand } from '../audio/extract';
 import { removeMarkerCommand } from '../timeline/ops/markers';
 import { ACTION_LABELS, capsText, type EditorAction } from './keymap';
 import { runEditorAction } from './useEditorKeys';
@@ -59,7 +60,14 @@ export function EditorContextMenu({ menu, onClose }: { menu: ContextMenuState; o
   const t = menu.target;
   let body: ReactNode;
   if (t.kind === 'clip') {
-    body = [item('split', !canEdit), item('split-left', !canEdit), item('split-right', !canEdit), item('delete-selected', !canEdit), item('select-all'), item('toggle-marker', false, 'Toggle marker at playhead')];
+    // Extract / Recover audio (A-E5-4): offered when the first selected clip is a video or a slot; one clip at a time, never a placeholder.
+    const first = elements.find((el) => el.id === selectedIds[0]);
+    const extractItem = first === undefined || (first.type !== 'video' && first.type !== 'placeholder') ? [] : [
+      plain('extract-audio', first.type === 'video' && first.sourceAudio === false ? 'Recover audio' : 'Extract audio', () => {
+        if (first.type === 'video') s().execute(first.sourceAudio === false ? recoverAudioCommand(first.id) : extractAudioCommand(first.id));
+      }, first.type !== 'video' || selectedIds.length > 1),
+    ];
+    body = [item('split', !canEdit), item('split-left', !canEdit), item('split-right', !canEdit), item('delete-selected', !canEdit), ...extractItem, item('select-all'), item('toggle-marker', false, 'Toggle marker at playhead')];
   } else if (t.kind === 'track') {
     const track = [project.tracks.main, ...project.tracks.overlay, ...project.tracks.audio].find((x) => x.id === t.trackId);
     const removable = track !== undefined && track !== project.tracks.main;

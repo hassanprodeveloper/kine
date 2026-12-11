@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { emptyEditorProject } from '@kine/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { extractAudioCommand } from '../audio/extract';
 import { EditorStoreProvider } from '../store/context';
 import { createEditorStore } from '../store/editor-store';
 import { EditorContextMenu, type ContextMenuTarget } from './EditorContextMenu';
@@ -30,6 +31,21 @@ describe('editor context menus (A-E3-15)', () => {
     expect(items.map((i) => i.textContent?.replace(/[A-Z⇧⌘⌫⌥]+$|Del$|Ctrl.*$/, '').trim())).toEqual(['Split at playhead', 'Split and remove left', 'Split and remove right', 'Delete', 'Select all', 'Toggle marker at playhead']);
     expect(items[0]!.getAttribute('aria-disabled')).toBe('true');
     expect(items[4]!.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('Clip menu: the audio item follows sourceAudio and is disabled for several clips (A-E5-4)', () => {
+    const { store } = setup({ kind: 'clip' }, ['c0']);
+    const item = screen.getByRole('menuitem', { name: 'Extract audio' });
+    expect(item.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(item);
+    expect(store.getState().project.tracks.audio[0]!.elements).toHaveLength(1);
+    cleanup();
+    const second = setup({ kind: 'clip' }, ['c0']);
+    second.store.getState().execute(extractAudioCommand('c0'));
+    cleanup();
+    const again = setup({ kind: 'clip' }, ['c0', 'c1']);
+    expect(screen.getByRole('menuitem', { name: 'Extract audio' }).getAttribute('aria-disabled')).toBe('true');
+    expect(again.onClose).not.toHaveBeenCalled();
   });
 
   it('Select all runs the store action and closes', () => {

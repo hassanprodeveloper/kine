@@ -4,6 +4,7 @@ import { Heading, Separator, Text } from '../../ui/kit';
 import { elementById, sceneOf } from '../store/selectors';
 import { useEditor } from '../store/context';
 import { usePlaceholderStatus } from '../timeline/Placeholder';
+import AudioProperties from './properties/AudioProperties';
 import GraphicProperties from './properties/GraphicProperties';
 import TextProperties from './properties/TextProperties';
 import TransformProperties, { hasTransform } from './properties/TransformProperties';
@@ -30,6 +31,24 @@ export default function PropertiesPanel() {
         <TransformProperties key={`t-${el.id}`} element={el} />
         <Separator className={styles.sep} />
         {el.type === 'text' ? <TextProperties key={el.id} element={el} /> : <GraphicProperties key={el.id} element={el} />}
+      </div>
+    );
+  }
+
+  if (el.type === 'audio') {
+    return (
+      <div className={styles.props}>
+        <Heading level={3} className={styles.clipName}>{el.name}</Heading>
+        <dl className={styles.dl}>
+          {[['Start', formatTimecode(el.startTime, fps)], ['Duration', formatTimecode(el.duration, fps)], ['End', formatTimecode(el.startTime + el.duration, fps)]].map(([label, value]) => (
+            <div key={label} className={styles.pair}>
+              <dt><Text className={styles.label}>{label}</Text></dt>
+              <dd><Text className={styles.value}>{value}</Text></dd>
+            </div>
+          ))}
+        </dl>
+        <Separator className={styles.sep} />
+        <AudioProperties key={el.id} element={el} />
       </div>
     );
   }
@@ -77,6 +96,12 @@ export default function PropertiesPanel() {
           </div>
         ))}
       </dl>
+      {el.type === 'video' ? (
+        <>
+          <Separator className={styles.sep} />
+          <AudioProperties key={`a-${el.id}`} element={el} />
+        </>
+      ) : null}
     </div>
   );
 }

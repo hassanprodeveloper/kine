@@ -573,6 +573,22 @@ function editorFilmSeed(base: LiveSeed): LiveSeed {
   return { ...withEditorView(base), editorAssembled: assembledEditorProject(base) };
 }
 
+/** E5-T02c (A-E5-11): `editor-film` plus the track "Audio 1" with one `audio` element "Tone" (asset `audio-fixture`, 0–2 s). */
+function editorAudioSeed(base: LiveSeed): LiveSeed {
+  const project = structuredClone(base.editorAssembled);
+  if (project === undefined) throw new Error('live seed: editor-audio needs the assembled project');
+  project.tracks.audio = [
+    {
+      id: 'audio-1',
+      name: 'Audio 1',
+      muted: false,
+      hidden: false,
+      elements: [{ id: 'audio-tone', name: 'Tone', type: 'audio', assetId: 'audio-fixture', startTime: 0, duration: 2 * TICKS_PER_SECOND, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user', muted: false }],
+    },
+  ];
+  return { ...base, editorAssembled: project };
+}
+
 /**
  * E6-T01d: `editor-film` plus the overlay track "Overlay 1" over the first 2 s: a red rectangle (x -600), a star sticker, a "Title" text (y 400)
  * and an image (`img-fixture`, rotated 15, opacity 0.8). The fixture resolver answers `img-fixture` with a generated PNG.
@@ -1295,6 +1311,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E6-T01d: `editor-film` plus an overlay track (graphic, sticker, text, image).
+  'editor-audio': editorAudioSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },
