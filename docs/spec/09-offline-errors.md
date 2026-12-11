@@ -156,6 +156,10 @@ Retirement: a model past its documented shutdown date, MiniMax error 2069, or a 
 | Gemini | 403 | permission_denied | same |
 | Gemini | finishReason `SAFETY`, `PROHIBITED_CONTENT`, `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`; blockReason set | content_rejected | https://aistudio.google.com/api-reference/generate-content |
 | Gemini | finishReason `NO_IMAGE` | provider_error (1 auto retry max) | same |
+| Freesound (editor sound library, A-E5-9) | 401, 403 | auth_invalid | https://freesound.org/docs/api/overview.html |
+| Freesound | 429 (`detail` names the limit) | rate_limited (message = `detail`) | same |
+| Freesound | no connection | network_unreachable | — |
+| Freesound | any other status | provider_error "Freesound error <status>" | same |
 | Gemini | 503 / 504 | provider_overloaded / timeout | https://aistudio.google.com/docs/api-errors |
 
 Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED` / `INVALID_ARGUMENT` (UNVERIFIED) — adapter maps both spellings.

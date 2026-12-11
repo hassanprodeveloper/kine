@@ -2,6 +2,8 @@
 // Messages travel over `parentPort`; both sides validate every message with these schemas.
 import * as z from "zod";
 import { KineErrorSchema } from "./errors";
+import { FreesoundResultSchema } from "./commands/sound";
+import { EditorCreditSchema } from "./editor";
 
 export const HostRpcRequestSchema = z.strictObject({
   kind: z.literal("rpc"),
@@ -91,6 +93,15 @@ export const mainRpcMethods = {
   "export.abortRender": {
     params: z.strictObject({ exportId: z.string().min(1) }),
     result: z.null(),
+  },
+  // E5-T05a (A-E5-9): Freesound search and preview download from main; the plaintext key never leaves main.
+  "freesound.search": {
+    params: z.strictObject({ ciphertextB64: z.string().min(1), query: z.string().max(200), page: z.number().int().min(1) }),
+    result: z.strictObject({ count: z.number().int().min(0), next: z.boolean(), results: z.array(FreesoundResultSchema) }),
+  },
+  "freesound.download": {
+    params: z.strictObject({ ciphertextB64: z.string().min(1), soundId: z.number().int().positive(), destAbs: AbsPathSchema }),
+    result: z.strictObject({ credit: EditorCreditSchema }),
   },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;

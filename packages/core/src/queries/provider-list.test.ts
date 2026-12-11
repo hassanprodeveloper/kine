@@ -132,3 +132,31 @@ describe('provider.list query', () => {
     open.forEach((d) => d.close());
   });
 });
+
+describe('a stored freesound credential (E5-T05a, A-E5-9)', () => {
+  const keyTests = buildKeyTests({ './byteplus/key-test.ts': { keyTest: fake } });
+  const counts = () => ({ waitingJobs: 0, running: 0 });
+  const freesound = { provider: 'freesound', kind: 'api_key' as const, last4: '9999', status: 'untested' as const, testedAt: null };
+
+  it('adds no provider row: the list is built from the manifests', () => {
+    const withKey = buildProviderList({ keyTests, models, credentials: [freesound], counts });
+    const without = buildProviderList({ keyTests, models, credentials: [], counts });
+    expect(withKey.providers.map((p) => p.id)).toEqual(without.providers.map((p) => p.id));
+    expect(withKey.providers.map((p) => p.id)).not.toContain('freesound');
+  });
+
+  it('app.snapshot lists it with last4 only, never the ciphertext', async () => {
+    const { openAppDb } = await import('../app/db');
+    const { createCredentialsRepo } = await import('../app/credentials');
+    const { query: snapshot } = await import('./app-snapshot');
+    const dir = mkdtempSync(join(tmpdir(), 'kine-fsnap-'));
+    dirs.push(dir);
+    const appDb = openAppDb({ userData: dir, projectsRoot: dir, resources: dir, temp: dir, migrations: resolve(__dirname, '../../../../migrations') });
+    createCredentialsRepo(appDb).save('freesound', 'api_key', Buffer.from('SECRET-CIPHERTEXT'), '9999');
+    const ctx = { engine: { get: (n: string) => (n === 'appDb' ? appDb : { all: () => ({}), store: { lastSeq: () => 0 } }), boot: {} } };
+    const out = (await snapshot.handle(ctx as never, {} as never)) as { providers: Record<string, unknown>[] };
+    expect(out.providers).toEqual([{ provider: 'freesound', kind: 'api_key', last4: '9999', status: 'untested', testedAt: null }]);
+    expect(JSON.stringify(out)).not.toContain('SECRET-CIPHERTEXT');
+    appDb.close?.();
+  });
+});

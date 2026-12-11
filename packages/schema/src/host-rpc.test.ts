@@ -29,6 +29,8 @@ describe("host rpc schemas", () => {
       "dialog.openDirectory",
       "dialog.openFile",
       "export.abortRender",
+      "freesound.download",
+      "freesound.search",
       "jobs.inFlight",
       "notify",
       "secrets.decrypt",

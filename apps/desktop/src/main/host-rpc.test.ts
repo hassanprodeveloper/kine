@@ -248,3 +248,58 @@ describe('preload surface (03 §6, E4-T03b)', () => {
     expect([...rr.matchAll(/^ {2}([A-Za-z]+):/gm)].map((m) => m[1])).toEqual(['open', 'writeAudio', 'startVideo', 'writeFrame', 'finish', 'abort']);
   });
 });
+
+describe('freesound.* (E5-T05a, A-E5-9)', () => {
+  const cipher = Buffer.from('the-plain-key').toString('base64');
+  const row = { id: 7, name: 'Rain', username: 'ann', license: 'Creative Commons 0', duration: 2, url: 'https://freesound.org/people/ann/sounds/7/', previews: { 'preview-hq-mp3': 'https://cdn.freesound.org/p/7.mp3' } };
+  const waitFor = async (t: { sent: unknown[] }, n: number) => {
+    for (let i = 0; i < 100 && t.sent.length < n; i++) await new Promise((r) => setTimeout(r, 5));
+  };
+
+  it('freesound.search decrypts with the vault, calls Freesound and replies with the filtered rows', async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ count: 2, next: null, results: [row, { ...row, id: 8, license: 'Attribution NonCommercial' }] }), { status: 200 }));
+    const t = setup({ fetch: fetchFn as unknown as typeof fetch });
+    await t.send({ kind: 'rpc', id: 's', method: 'freesound.search', params: { ciphertextB64: cipher, query: 'rain', page: 1 } });
+    await waitFor(t, 1);
+    expect(t.deps.vault.decrypt).toHaveBeenCalledWith(cipher);
+    expect(t.sent[0]).toMatchObject({ id: 's', ok: true, data: { count: 2, next: false, results: [{ soundId: 7, license: 'cc0', durationMs: 2000 }] } });
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];
+    expect(init.headers.Authorization).toBe('Token the-plain-key');
+    expect(JSON.stringify(t.sent)).not.toContain('the-plain-key');
+  });
+
+  it('forwards the code and fixed message of a Freesound failure, never the key', async () => {
+    const t = setup({ fetch: (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch });
+    await t.send({ kind: 'rpc', id: 's', method: 'freesound.search', params: { ciphertextB64: cipher, query: 'rain', page: 1 } });
+    await waitFor(t, 1);
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'auth_invalid', message: 'Freesound did not accept the key' } });
+    expect(JSON.stringify(t.sent)).not.toContain('the-plain-key');
+  });
+
+  it('freesound.download streams to destAbs and replies with the credit; a relative destAbs is refused', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'kine-hrpc-'));
+    try {
+      const fetchFn = async (u: string) => (u.includes('/apiv2/sounds/') ? new Response(JSON.stringify(row), { status: 200 }) : new Response('mp3-bytes', { status: 200 }));
+      const t = setup({ fetch: fetchFn as unknown as typeof fetch });
+      const dest = join(dir, 'a.part');
+      await t.send({ kind: 'rpc', id: 'd', method: 'freesound.download', params: { ciphertextB64: cipher, soundId: 7, destAbs: dest } });
+      await waitFor(t, 1);
+      expect(readFileSync(dest, 'utf8')).toBe('mp3-bytes');
+      expect(t.sent[0]).toMatchObject({ ok: true, data: { credit: { source: 'freesound', soundId: 7, license: 'cc0', author: 'ann' } } });
+      await t.send({ kind: 'rpc', id: 'r', method: 'freesound.download', params: { ciphertextB64: cipher, soundId: 7, destAbs: 'rel/a.part' } });
+      await waitFor(t, 2);
+      expect(t.sent[1]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects params that carry a plaintext key field', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'p', method: 'freesound.search', params: { ciphertextB64: cipher, query: 'x', page: 1, key: 'plain' } });
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+});

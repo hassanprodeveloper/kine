@@ -18,6 +18,7 @@ interface SchemaLike {
 }
 type Parsed<S> = S extends { parse(v: unknown): infer O } ? O : never;
 import { openExternalChecked } from './external-links';
+import { createFreesound, FreesoundError, type Freesound } from './freesound';
 import { SecretVaultError, type SecretVault } from './secret-vault';
 
 export interface HostRpcChannel {
@@ -43,6 +44,8 @@ export interface HostRpcDeps {
   jobsInFlight(count: number): void;
   /** E4-T03a: kills the render-path ffmpeg of an export and rejects its writes; a no-op until the render sink exists (E4-T03b). */
   abortRender?(exportId: string): void | Promise<void>;
+  /** E5-T05a: Freesound transport, `fetch` unless a test injects one. */
+  fetch?: typeof fetch;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -119,7 +122,27 @@ export function createExportFolderChooser(opts: {
 }
 
 export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
+  let freesound: Freesound | undefined;
+  /** Freesound failures carry fixed, key-free messages; they travel as `RpcFailure`. */
+  const fs = async <T>(run: (f: Freesound) => Promise<T>): Promise<T> => {
+    freesound ??= createFreesound({
+      fetch: deps.fetch ?? globalThis.fetch,
+      decrypt: async (c) => (await deps.vault.decrypt(c)).plaintext,
+      ...(deps.warn !== undefined ? { warn: deps.warn } : {}),
+    });
+    try {
+      return await run(freesound);
+    } catch (e) {
+      if (e instanceof FreesoundError) throw new RpcFailure(e.code, e.message);
+      throw e;
+    }
+  };
   return {
+    'freesound.search': (p) => fs((f) => f.search(p)),
+    'freesound.download': async (p) => {
+      requireAbsolute(p.destAbs);
+      return fs((f) => f.download(p));
+    },
     'secrets.encrypt': ({ plaintext }) => deps.vault.encrypt(plaintext),
     'secrets.decrypt': ({ ciphertextB64 }) => deps.vault.decrypt(ciphertextB64),
     'shell.trashItem': async ({ absPath }) => {

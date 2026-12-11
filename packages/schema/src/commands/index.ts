@@ -31,3 +31,4 @@ export * from "./director";
 export * from "./treatment";
 export * from "./sequence";
 export * from "./transcribe";
+export * from "./sound";

@@ -300,6 +300,8 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `provider.removeKey` | needs a provider key or the real Claude CLI |
 | `provider.updateSettings` | needs a provider key or the real Claude CLI |
 | `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
+| `sound.search` | needs the user's own Freesound key and the network (E5-T05a) |
+| `sound.import` | needs the user's own Freesound key and the network (E5-T05a) |
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `look.setVoiceRef` | runs ffmpeg or another external process; the headless host has none |

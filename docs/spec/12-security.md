@@ -23,11 +23,12 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | API | **Async** `safeStorage.encryptStringAsync` / `decryptStringAsync` / `isAsyncEncryptionAvailable` (sync API is deprecated and removed in Electron 46) | https://www.electronjs.org/docs/latest/api/safe-storage |
 | Storage | Ciphertext `BLOB` in `app.db.credentials` (provider, kind); safeStorage stores nothing itself | same |
 | LLM backends | `claude-cli` (V1) stores no credentials. Future API-key backends store keys as `credentials(provider='llm:<id>')` under the same rules ([08](08-llm-backends.md#llm-backend-layer)) | — |
-| Kinds | `api_key` per provider (BytePlus, Kling, MiniMax, OpenAI, Google); BytePlus `access_key` + `secret_key` (asset library, DL-05) | — |
+| Kinds | `api_key` per provider (BytePlus, Kling, MiniMax, OpenAI, Google, and Freesound for the editor's sound library); BytePlus `access_key` + `secret_key` (asset library, DL-05) | — |
 | macOS | key protected by Keychain; signed app avoids re-prompts after updates | same |
 | Windows | DPAPI: protected from other users, **not from other apps running as the same user** — stated in onboarding and README | same |
 | Unavailable | `isAsyncEncryptionAvailable()` false → refuse to save keys (no plaintext fallback) | — |
 | Flow | engine → host RPC `secrets.get(provider, kind)` → main decrypts → value over `parentPort` → engine in-memory cache per session; cleared on `provider.removeKey` | — |
+| Freesound (E5-T05a, A-E5-9) | The editor's only network destination (`freesound.org`, https only), called from **main**, never from the renderer. The engine passes the stored ciphertext (`ciphertextB64`) in host RPC `freesound.search` / `freesound.download`; main decrypts with the vault and sends `Authorization: Token <key>` only to host `freesound.org` (a preview on another host is fetched without it). Every result is licence-checked in main (CC0 and CC-BY only; NonCommercial, Sampling+ and unknown are dropped) whatever the request filter did. Thrown messages, warn logs, results and events never hold the key or the ciphertext; error messages are fixed strings. Previews stream to disk with a 100 MB cap. | https://freesound.org/docs/api/authentication.html |
 | Renderer | never receives a key; sees `last4`, `status`, `tested_at` only | — |
 | Re-encrypt | `decryptStringAsync` returns `shouldReEncrypt` → re-encrypt and store | same |
 | Never written to | project folders, sidecars, events, logs, crash reports, `context/runs/` | — |
