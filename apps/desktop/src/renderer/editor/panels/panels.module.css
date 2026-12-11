@@ -237,3 +237,16 @@
   gap: var(--spacing-2);
   padding: var(--spacing-2);
 }
+
+/* E7-T04b: a field and its keyframe toggle share one row; the toggle sits on the input line, under the label's height. */
+.fieldRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.fieldRow > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}

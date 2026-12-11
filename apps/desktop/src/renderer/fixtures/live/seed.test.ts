@@ -753,6 +753,11 @@ describe('editor-effects seed (E7-T02c)', () => {
     expect(project.tracks.overlay[0]!.elements.map((e) => e.id)).toEqual(plain.tracks.overlay[0]!.elements.map((e) => e.id));
     expect(plain.background).toBeUndefined();
   });
+  it('fades the Title in: opacity keys 0 → 1 over the first second (E7-T04b)', () => {
+    const title = project.tracks.overlay[0]!.elements.find((e) => e.id === 'ov-text')!;
+    expect(title).toMatchObject({ animations: { opacity: { keys: [{ time: 0, value: 0 }, { time: 120_000, value: 1 }] } } });
+    expect((EditorProjectSchema.parse(LIVE_SEEDS['editor-overlays']!.editorAssembled).tracks.overlay[0]!.elements.find((e) => e.id === 'ov-text') as { animations?: unknown }).animations).toBeUndefined();
+  });
 });
 
 describe('editor-generating seed (E2-T02)', () => {

@@ -4,6 +4,8 @@ import type { EditorElement } from '@kine/schema';
 import { Heading, NumberField, Select, SelectItem, Separator, Switch, TextField } from '../../../ui/kit';
 import { getGraphicDefinition, resolveGraphicParams } from '../../render/graphics';
 import type { ParamDefinition, ParamValue } from '../../render/graphics/params';
+import { KeyframeToggle, useResolved } from './KeyframeToggle';
+import { buildGraphicParamPath } from '../../animation';
 import { updateElementCommand } from '../../overlays/update';
 import { useEditor } from '../../store/context';
 import styles from '../panels.module.css';
@@ -65,12 +67,22 @@ function ParamField({ def, value, onChange }: { def: ParamDefinition; value: Par
 export default function GraphicProperties({ element }: { element: GraphicElement }) {
   const execute = useEditor((s) => s.execute);
   const definition = getGraphicDefinition(element.definitionId);
-  const values = resolveGraphicParams(definition, element.params);
+  const resolved = useResolved(element);
+  const values = resolveGraphicParams(definition, resolved.params ?? element.params);
   const ungrouped = definition.params.filter((p) => p.group === undefined);
   const stroke = definition.params.filter((p) => p.group === 'stroke');
-  const field = (def: ParamDefinition) => (
-    <ParamField key={def.key} def={def} value={values[def.key] ?? def.default} onChange={(v) => execute(updateElementCommand(element.id, { params: { [def.key]: v } }, def.label))} />
-  );
+  const field = (def: ParamDefinition) => {
+    const value = values[def.key] ?? def.default;
+    const control = <ParamField def={def} value={value} onChange={(v) => execute(updateElementCommand(element.id, { params: { [def.key]: v } }, def.label))} />;
+    // Numbers and colours animate (A-E7-9); switches and selects do not.
+    if (def.type !== 'number' && def.type !== 'color') return <div key={def.key}>{control}</div>;
+    return (
+      <div key={def.key} className={styles.fieldRow}>
+        {control}
+        <KeyframeToggle element={element} paths={buildGraphicParamPath(def.key)} label={def.label} />
+      </div>
+    );
+  };
   return (
     <div className={styles.props}>
       <Heading level={3} className={styles.clipName}>{element.name}</Heading>

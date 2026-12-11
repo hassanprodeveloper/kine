@@ -5,8 +5,11 @@ import { formatTimecode, type EditorBackground, type EditorElement } from '@kine
 import { Heading, IconButton, NumberField, Select, SelectItem, Separator, Switch, Text, TextField } from '../../../ui/kit';
 import { effectDefinitions } from '../../effects/definitions';
 import { removeEffect, setBackground, setEffectEnabled, updateEffectParams } from '../../effects/commands';
+import { updateElementCommand } from '../../overlays/update';
 import { BLACK } from '../../render/graphics/params';
+import { buildEffectParamPath } from '../../animation';
 import { useEditor } from '../../store/context';
+import { KeyframeToggle, useResolved } from './KeyframeToggle';
 import styles from '../panels.module.css';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -16,6 +19,9 @@ export const hasEffects = (e: EditorElement): boolean => VISUAL.has(e.type);
 /** The Effects group of a visual element: per effect an enable switch, an intensity field and a remove button. */
 export default function EffectsProperties({ element }: { element: EditorElement }) {
   const execute = useEditor((s) => s.execute);
+  const resolved = useResolved(element);
+  const animations = (element as { animations?: Record<string, unknown> }).animations;
+  const shown = (id: string, base: number) => resolved.effects?.find((e) => e.id === id)?.params.intensity ?? base;
   const effects = ('effects' in element ? element.effects : undefined) ?? [];
   return (
     <div role="group" aria-labelledby={`effects-${element.id}`} className={styles.group}>
@@ -30,14 +36,22 @@ export default function EffectsProperties({ element }: { element: EditorElement 
               <Switch isSelected={fx.enabled} onChange={(on) => execute(setEffectEnabled(element.id, fx.id, on))}>{`${def.name} enabled`}</Switch>
               <IconButton icon={Trash2} aria-label={`Remove ${def.name}`} onPress={() => execute(removeEffect(element.id, fx.id))} />
             </div>
-            <NumberField
-              label={`${def.name} intensity`}
-              minValue={p.min}
-              maxValue={p.max}
-              step={p.step}
-              value={fx.params.intensity}
-              onChange={(v) => { if (Number.isFinite(v) && v !== fx.params.intensity) execute(updateEffectParams(element.id, fx.id, { intensity: v })); }}
-            />
+            <div className={styles.fieldRow}>
+              <NumberField
+                label={`${def.name} intensity`}
+                minValue={p.min}
+                maxValue={p.max}
+                step={p.step}
+                value={shown(fx.id, fx.params.intensity)}
+                onChange={(v) => {
+                  if (!Number.isFinite(v) || v === shown(fx.id, fx.params.intensity)) return;
+                  // A channel on intensity takes a key at the playhead (A-E7-9); otherwise the base value changes.
+                  if (animations?.[buildEffectParamPath(fx.id, 'intensity')] !== undefined) execute(updateElementCommand(element.id, { effectParams: { [fx.id]: { intensity: v } } }, 'Effect intensity'));
+                  else execute(updateEffectParams(element.id, fx.id, { intensity: v }));
+                }}
+              />
+              <KeyframeToggle element={element} paths={buildEffectParamPath(fx.id, 'intensity')} label={`${def.name} intensity`} />
+            </div>
           </div>
         );
       })}

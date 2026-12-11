@@ -26,6 +26,7 @@ const EXPECT: [string, Partial<Ev>, EditorAction][] = [
   ['n', {}, 'toggle-snapping'],
   ['r', {}, 'toggle-ripple'],
   ['m', {}, 'toggle-marker'],
+  ['k', {}, 'toggle-keyframe'],
   ['ArrowLeft', { altKey: true }, 'nudge-left'],
   ['ArrowRight', { altKey: true }, 'nudge-right'],
   ['ArrowLeft', { altKey: true, shiftKey: true }, 'nudge-left-10'],

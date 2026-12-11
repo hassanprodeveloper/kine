@@ -6,6 +6,7 @@ import { VolumeX } from 'lucide-react';
 import { Text } from '../../ui/kit';
 import type { ElementInteraction } from './element-interaction';
 import type { ResizeInteraction } from './resize-interaction';
+import { Keyframes } from './Keyframes';
 import { TrimHandle } from './TrimHandle';
 import { Waveform, type WaveformState } from './Waveform';
 import { loadThumbnails } from '../media/thumbnails';
@@ -120,6 +121,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
         {state === null ? null : <VolumeX aria-hidden size={12} style={{ marginLeft: 'var(--spacing-1)', verticalAlign: 'middle' }} />}
       </Text>
       {element.type === 'audio' ? <Waveform element={element} projectId={projectId} width={width} onState={setWaveform} /> : element.type === 'effect' ? null : <Filmstrip element={element} projectId={projectId} width={width} />}
+      {selected && element.type !== 'audio' ? <Keyframes element={element} width={width} /> : null}
       <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
       <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />
     </div>

@@ -2,6 +2,7 @@
 import { emptyEditorProject, snapToFrame, type EditorFps, type EditorProject, type EditorSyncChange, type EditorSyncOffer, type KineClient } from '@kine/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { kineStore } from '../../store';
+import type { KeyframeRef } from '../animation/commands';
 import { createCommandManager } from '../commands/manager';
 import { applyPatch, type ProjectPatch } from '../commands/patch';
 import type { Command } from '../commands/types';
@@ -33,6 +34,10 @@ export interface EditorState {
   /** The last id added to the selection, or null (Properties and the offers code read it; A-E3-6). */
   selectedId: string | null;
   selectedIds: string[];
+  /** Keys selected in the keyframe lane (E7-T04b); cleared whenever the clip selection changes. */
+  selectedKeyframes: KeyframeRef[];
+  /** `replace` selects `refs`; `toggle` adds them, or removes them when all are selected. */
+  selectKeyframes(refs: readonly KeyframeRef[], mode?: 'replace' | 'toggle'): void;
   /** Timeline snapping while dragging; session only (A-E3-7). */
   snapping: boolean;
   /** Ripple mode: edits close or open gaps (E3-T03b); session only. */
@@ -165,7 +170,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
   };
   const applied = (a: { project: EditorProject; patch: ProjectPatch; selection?: readonly string[] }): void => {
     pending = [...pending, a.patch];
-    set({ project: a.project, ...flags(), ...(a.selection === undefined ? {} : { selectedIds: [...a.selection], selectedId: a.selection[a.selection.length - 1] ?? null }) });
+    set({ project: a.project, ...flags(), ...(a.selection === undefined ? {} : { selectedKeyframes: [], selectedIds: [...a.selection], selectedId: a.selection[a.selection.length - 1] ?? null }) });
     void flush();
   };
   const refetchIfNewer = async (rev: number): Promise<void> => {
@@ -182,6 +187,14 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     aspect: projectAspect(projectId),
     selectedId: null,
     selectedIds: [],
+    selectedKeyframes: [],
+    selectKeyframes(refs, mode = 'replace') {
+      const cur = get().selectedKeyframes;
+      const same = (a: KeyframeRef, b: KeyframeRef) => a.elementId === b.elementId && a.path === b.path && a.keyId === b.keyId;
+      if (mode === 'replace') return set({ selectedKeyframes: [...refs] });
+      const all = refs.every((r) => cur.some((c) => same(c, r)));
+      set({ selectedKeyframes: all ? cur.filter((c) => !refs.some((r) => same(c, r))) : [...cur, ...refs.filter((r) => !cur.some((c) => same(c, r)))] });
+    },
     snapping: true,
     ripple: false,
     timeline: null,
@@ -242,14 +255,14 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       void flush();
     },
     select(id, mode = 'replace') {
-      if (id === null) return set({ selectedId: null, selectedIds: [] });
+      if (id === null) return set({ selectedId: null, selectedIds: [], selectedKeyframes: [] });
       const cur = get().selectedIds;
       const ids = mode === 'toggle' ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id];
-      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null });
+      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null, selectedKeyframes: [] });
     },
     selectAll() {
       const ids = allElements(get().project).filter((e) => e.type !== 'placeholder').map((e) => e.id);
-      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null });
+      set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null, selectedKeyframes: [] });
     },
     setSnapping: (snapping) => set({ snapping }),
     setRipple(ripple) {
@@ -283,6 +296,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
         rev,
         selectedIds: kept,
         selectedId: kept[kept.length - 1] ?? null,
+        selectedKeyframes: get().selectedKeyframes.filter((r) => kept.includes(r.elementId)),
         currentTime: Math.min(currentTime, projectDuration(project)),
       });
     },

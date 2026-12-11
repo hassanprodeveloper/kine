@@ -3,6 +3,7 @@
 // anything is focused. Menus, dialogs and popovers render in portals outside the region and are ignored.
 import { ticksPerFrame } from '@kine/schema';
 import { useEffect } from 'react';
+import { toggleElementKeyframes } from '../animation/commands';
 import { nudgeCommand } from '../timeline/ops/move';
 import type { EditorStore } from '../store/editor-store';
 import { clipCount, projectDuration } from '../store/selectors';
@@ -38,6 +39,12 @@ export function runEditorAction(store: EditorStore, action: EditorAction): boole
     case 'toggle-snapping': s.setSnapping(!s.snapping); return true;
     case 'toggle-ripple': s.setRipple(!s.ripple); return true;
     case 'toggle-marker': s.toggleMarkerAtPlayhead(); return true;
+    case 'toggle-keyframe': {
+      // Kine addition (A-E3-12): every animated path of the primary selection at the playhead; nothing animated, nothing happens.
+      if (s.selectedId === null) return false;
+      s.execute(toggleElementKeyframes(s.selectedId));
+      return true;
+    }
     case 'nudge-left': case 'nudge-right': case 'nudge-left-10': case 'nudge-right-10': {
       if (s.selectedIds.length === 0) return false;
       s.execute(nudgeCommand({ ids: s.selectedIds, frames: (action.startsWith('nudge-left') ? -1 : 1) * (action.endsWith('-10') ? 10 : 1) }));

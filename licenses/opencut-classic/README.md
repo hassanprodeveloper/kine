@@ -87,6 +87,15 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `services/renderer/nodes/visual-node.ts` | `apps/desktop/src/renderer/editor/render/nodes/visual-node.ts` | E7-T03a | `masks` param added |
 | `commands/timeline/element/masks/*` | `apps/desktop/src/renderer/editor/masks/commands.ts` | E7-T03b | set, update and remove as pure `Command`s keyed by element id; one mask `mask-1` per element (A-E7-8) |
 | `masks/components/masks-tab.tsx` | `apps/desktop/src/renderer/editor/panels/properties/MaskProperties.tsx` | E7-T03b | behaviour only (type menu, fields per mask type, remove); UI rebuilt from kit components |
+| `animation/types.ts` | `apps/desktop/src/renderer/editor/animation/types.ts` | E7-T04a | Kine paths (A-E7-9), flat channels only, schema types; `volume` dropped (A-E7-10) |
+| `animation/bezier.ts` | `apps/desktop/src/renderer/editor/animation/bezier.ts` | E7-T04a | types and default handles only |
+| `animation/interpolation.ts` | `apps/desktop/src/renderer/editor/animation/interpolation.ts` | E7-T04a | `valueAt` alias; composite code dropped |
+| `animation/keyframes.ts` | `apps/desktop/src/renderer/editor/animation/keyframes.ts` | E7-T04a | upsert, remove, retime, interpolation, split (de Casteljau), clamp; new `shiftAnimations`; bindings and curve edits dropped; a split key past the cut gives the empty side a hold key |
+| `animation/{path,channel-data,values,keyframe-query,property-groups,effect-param-channel,graphic-param-channel}.ts` | `apps/desktop/src/renderer/editor/animation/*.ts` (same names) | E7-T04a | cut to flat channels and the Kine paths |
+| `animation/resolve.ts`, `rendering/animation-values.ts`, setting rule of `components/editor/panels/properties/components/property-param-field.tsx` | `apps/desktop/src/renderer/editor/animation/resolve.ts` | E7-T04a | `resolveAnimated`, `setAnimatedProperty` over the Kine element shape |
+| `components/editor/panels/properties/components/keyframe-toggle.tsx` | `apps/desktop/src/renderer/editor/panels/properties/KeyframeToggle.tsx` | E7-T04b | press rule (a key at the playhead frame) and add/remove behaviour; UI is a kit icon `ToggleButton`; commands in `animation/commands.ts` |
+| `timeline/controllers/keyframe-drag-controller.ts` | `apps/desktop/src/renderer/editor/timeline/keyframe-drag.ts` | E7-T04b | the pure part: pointer delta to a frame-snapped, clamped time that snaps to the playhead; the controller class and the curve handles dropped |
+| keyframe markers of `timeline/components/timeline-element.tsx` | `apps/desktop/src/renderer/editor/timeline/Keyframes.tsx` | E7-T04b | one diamond per key time, keys of all paths merged; select, move, delete and key navigation rebuilt over the Kine store |
 
 ## Paths per slice
 

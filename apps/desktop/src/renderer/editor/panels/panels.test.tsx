@@ -361,3 +361,39 @@ describe('Import audio… (E5-T04b)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('The file could not be decoded');
   });
 });
+
+describe('Keyframe toggles (E7-T04b)', () => {
+  const el = (store: ReturnType<typeof setup>['store']) => store.getState().project.tracks.main.elements[0] as { animations?: Record<string, { keys: { time: number; value: number }[] }> };
+  it('a toggle adds a key at the playhead with the current value, shows pressed, removes it again, and one undo undoes each', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => { store.getState().select('c0'); store.getState().seek(2 * F); });
+    const toggle = () => within(screen.getByRole('group', { name: 'Transform' })).getByRole('button', { name: 'Keyframe Position X' });
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle());
+    expect(el(store).animations?.['transform.x']?.keys).toMatchObject([{ time: 2 * F, value: 0 }]);
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle());
+    expect(el(store).animations).toBeUndefined();
+    act(() => store.getState().undo());
+    expect(el(store).animations?.['transform.x']?.keys).toHaveLength(1);
+  });
+  it('a field with a channel shows the value at the playhead and a commit writes a key there', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Keyframe Opacity' }));
+    act(() => store.getState().seek(4 * F));
+    const opacity = screen.getByRole('textbox', { name: 'Opacity' });
+    fireEvent.change(opacity, { target: { value: '25' } });
+    fireEvent.blur(opacity);
+    expect(el(store).animations?.['opacity']?.keys.map((k) => [k.time, k.value])).toEqual([[0, 1], [4 * F, 0.25]]);
+    expect((screen.getByRole('textbox', { name: 'Opacity' }) as HTMLInputElement).value).toBe('25');
+  });
+  it('is disabled while the playhead is outside the clip', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => { store.getState().select('c0'); store.getState().seek(60 * F); });
+    expect((screen.getByRole('button', { name: 'Keyframe Opacity' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

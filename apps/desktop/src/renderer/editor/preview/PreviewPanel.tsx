@@ -90,7 +90,7 @@ export default function PreviewPanel() {
       <div className={styles.well}>
         <div ref={stageRef} className={styles.stage} style={{ '--aspect': String(aspect) } as CSSProperties} onClick={onStageClick}>
           <canvas ref={canvasRef} role="img" aria-label="Preview" width={WIDTH} height={height} className={styles.canvas} data-frame-time="0" />
-          {shown && live !== undefined ? <TransformHandles element={live} bounds={elementBounds(live, stage, sources)} stage={stage} stageRef={stageRef} onTransient={onTransient} suppressClick={suppressClick} /> : null}
+          {shown && live !== undefined ? <TransformHandles element={live} bounds={elementBounds(live, stage, sources, override !== null && override.id === live.id ? undefined : currentTime)} stage={stage} stageRef={stageRef} onTransient={onTransient} suppressClick={suppressClick} /> : null}
         </div>
       </div>
       <Toolbar aria-label="Playback" className={styles.transport}>

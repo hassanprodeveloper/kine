@@ -4,7 +4,7 @@ import { isMacPlatform, isTypingTarget } from '../../canvas/live/keys';
 
 export const EDITOR_ACTIONS = [
   'toggle-play', 'frame-step-forward', 'frame-step-backward', 'goto-start', 'goto-end', 'zoom-in', 'zoom-out', 'zoom-fit',
-  'split', 'split-left', 'split-right', 'delete-selected', 'select-all', 'deselect-all', 'toggle-snapping', 'toggle-ripple', 'toggle-marker',
+  'split', 'split-left', 'split-right', 'delete-selected', 'select-all', 'deselect-all', 'toggle-snapping', 'toggle-ripple', 'toggle-marker', 'toggle-keyframe',
   'nudge-left', 'nudge-right', 'nudge-left-10', 'nudge-right-10', 'undo', 'redo'
 ] as const;
 export type EditorAction = (typeof EDITOR_ACTIONS)[number];
@@ -12,7 +12,7 @@ export type EditorAction = (typeof EDITOR_ACTIONS)[number];
 export const ACTION_LABELS: Record<EditorAction, string> = {
   'toggle-play': 'Play or pause', 'frame-step-forward': 'Next frame', 'frame-step-backward': 'Previous frame', 'goto-start': 'Go to start', 'goto-end': 'Go to end',
   'zoom-in': 'Zoom in', 'zoom-out': 'Zoom out', 'zoom-fit': 'Fit', split: 'Split at playhead', 'split-left': 'Split and remove left', 'split-right': 'Split and remove right',
-  'delete-selected': 'Delete', 'select-all': 'Select all', 'deselect-all': 'Deselect all', 'toggle-snapping': 'Snapping', 'toggle-ripple': 'Ripple', 'toggle-marker': 'Toggle marker at playhead',
+  'delete-selected': 'Delete', 'select-all': 'Select all', 'deselect-all': 'Deselect all', 'toggle-snapping': 'Snapping', 'toggle-ripple': 'Ripple', 'toggle-marker': 'Toggle marker at playhead', 'toggle-keyframe': 'Toggle keyframes at playhead',
   'nudge-left': 'Nudge left', 'nudge-right': 'Nudge right', 'nudge-left-10': 'Nudge left 10 frames', 'nudge-right-10': 'Nudge right 10 frames', undo: 'Undo', redo: 'Redo'
 };
 
@@ -37,6 +37,7 @@ export const ACTION_DEFAULT_KEYS: Record<EditorAction, readonly Binding[]> = {
   'toggle-snapping': [{ key: 'n' }],
   'toggle-ripple': [{ key: 'r' }],
   'toggle-marker': [{ key: 'm' }],
+  'toggle-keyframe': [{ key: 'k' }],
   'nudge-left': [{ key: 'ArrowLeft', alt: true }],
   'nudge-right': [{ key: 'ArrowRight', alt: true }],
   'nudge-left-10': [{ key: 'ArrowLeft', alt: true, shift: true }],

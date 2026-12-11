@@ -191,6 +191,8 @@ export default function TimelinePanel() {
     const marker = from.closest<HTMLElement>('[data-marker-id]');
     const head = from.closest<HTMLElement>('[data-track-id]');
     const clip = from.closest<HTMLElement>('[data-start]');
+    const key = from.closest<HTMLElement>('[data-keyframe-time]');
+    if (key !== null && clip !== null) return { x, y, restore: key, target: { kind: 'keyframe', elementId: clip.dataset['clipId'] as string, time: Number(key.dataset['keyframeTime']) } };
     if (marker !== null) return { x, y, restore: marker, target: { kind: 'marker', markerId: marker.dataset['markerId'] as string } };
     if (head !== null) return { x, y, restore: head.querySelector<HTMLElement>('button') ?? group, target: { kind: 'track', trackId: head.dataset['trackId'] as string } };
     if (clip !== null) {

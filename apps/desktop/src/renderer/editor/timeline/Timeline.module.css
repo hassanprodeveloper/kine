@@ -222,6 +222,7 @@
 }
 
 .clip[aria-pressed='true'] {
+  z-index: 2; /* E7-T04b: the selected clip's keyframe lane stays reachable over clips that share its span */
   border-color: var(--brand);
   outline: 1px solid var(--brand);
   outline-offset: -2px;
@@ -336,4 +337,53 @@
 .handle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+/* E7-T04b: the keyframe lane sits over the filmstrip of the selected clip; a diamond is an 8 px square (--spacing-2) turned 45° in a 16 px hit box (--spacing-4). */
+.keyframes {
+  position: absolute;
+  inset: var(--spacing-5) 0 0 0;
+  pointer-events: none;
+}
+
+.keyframe {
+  position: absolute;
+  bottom: var(--spacing-1);
+  box-sizing: border-box;
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.keyframe::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--spacing-2);
+  height: var(--spacing-2);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--text);
+  border: 1px solid var(--surface-card); /* kine-allow: hairline */
+}
+
+.keyframe[aria-pressed='true']::before {
+  background: var(--brand);
+}
+
+.keyframe:hover::before {
+  background: var(--brand);
+}
+
+.keyframe:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+  border-radius: var(--radius-xs);
+}
+
+.keyframe[data-dragging] {
+  z-index: 5;
 }

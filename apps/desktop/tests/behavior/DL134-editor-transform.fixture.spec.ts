@@ -91,6 +91,8 @@ test('select by click, move, scale and rotate with handles, and edit the transfo
   const target = { x: 640 - 640 * K, y: 360 };
   const under = await pixel(target);
   await y.focus();
+  await page.keyboard.press('Shift+Tab'); // E7-T04b: the Position X keyframe toggle sits between the two fields
+  await expect(props.getByRole('button', { name: 'Keyframe Position X' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(x).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');

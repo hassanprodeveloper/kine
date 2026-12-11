@@ -624,7 +624,7 @@ function editorOverlaysSeed(base: LiveSeed): LiveSeed {
   return { ...base, editorAssembled: project };
 }
 
-/** E7-T02c: `editor-overlays` plus a Blur 30 effect on the red rectangle and the film background `{type: 'blur', intensity: 10}`; E7-T03b: an ellipse mask (feather 0) on the image overlay. */
+/** E7-T02c: `editor-overlays` plus a Blur 30 effect on the red rectangle and the film background `{type: 'blur', intensity: 10}`; E7-T03b: an ellipse mask (feather 0) on the image overlay; E7-T04b: opacity keys 0 → 1 over the first second on the text overlay. */
 function editorEffectsSeed(base: LiveSeed): LiveSeed {
   const project = structuredClone(base.editorAssembled);
   if (project === undefined) throw new Error('live seed: editor-effects needs the assembled project');
@@ -634,6 +634,10 @@ function editorEffectsSeed(base: LiveSeed): LiveSeed {
   const image = project.tracks.overlay.flatMap((t) => t.elements).find((e) => e.id === 'ov-image');
   if (image?.type !== 'image') throw new Error('live seed: editor-effects needs the image');
   image.masks = [buildDefaultMask('ellipse', 'mask-1')];
+  // E7-T04b: the "Title" text fades in over its first second (opacity keys 0 → 1, linear).
+  const title = project.tracks.overlay.flatMap((t) => t.elements).find((e) => e.id === 'ov-text');
+  if (title?.type !== 'text') throw new Error('live seed: editor-effects needs the text overlay');
+  title.animations = { opacity: { keys: [{ id: 'op-0', time: 0, value: 0, segmentToNext: 'linear', tangentMode: 'auto' }, { id: 'op-1', time: TICKS_PER_SECOND, value: 1, segmentToNext: 'linear', tangentMode: 'auto' }] } };
   project.background = { type: 'blur', intensity: 10 };
   return { ...base, editorAssembled: project };
 }

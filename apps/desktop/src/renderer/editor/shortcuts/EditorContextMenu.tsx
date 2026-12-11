@@ -5,11 +5,14 @@ import { Keyboard, Menu, MenuItem, MenuSection, Popover, Separator, Text } from 
 import { useEditor, useEditorStore } from '../store/context';
 import { allElements } from '../store/selectors';
 import { extractAudioCommand, recoverAudioCommand } from '../audio/extract';
+import { deleteKeyframes, setInterpolation } from '../animation/commands';
+import { getElementKeyframes } from '../animation/keyframe-query';
+import type { AnimatableElement } from '../animation/resolve';
 import { removeMarkerCommand } from '../timeline/ops/markers';
 import { ACTION_LABELS, capsText, type EditorAction } from './keymap';
 import { runEditorAction } from './useEditorKeys';
 
-export type ContextMenuTarget = { kind: 'clip' } | { kind: 'track'; trackId: string } | { kind: 'marker'; markerId: string } | { kind: 'lane' };
+export type ContextMenuTarget = { kind: 'clip' } | { kind: 'track'; trackId: string } | { kind: 'marker'; markerId: string } | { kind: 'lane' } | { kind: 'keyframe'; elementId: string; time: number };
 
 export interface ContextMenuState {
   /** Where the menu opens (the pointer, or the focused element's top-left). */
@@ -20,13 +23,14 @@ export interface ContextMenuState {
   restore: HTMLElement | null;
 }
 
-const LABELS: Record<ContextMenuTarget['kind'], string> = { clip: 'Clip menu', track: 'Track menu', marker: 'Marker menu', lane: 'Timeline menu' };
+const LABELS: Record<ContextMenuTarget['kind'], string> = { clip: 'Clip menu', track: 'Track menu', marker: 'Marker menu', lane: 'Timeline menu', keyframe: 'Keyframe menu' };
 
 export function EditorContextMenu({ menu, onClose }: { menu: ContextMenuState; onClose(): void }) {
   const anchor = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
   const project = useEditor((s) => s.project);
   const selectedIds = useEditor((s) => s.selectedIds);
+  const selectedKeyframes = useEditor((s) => s.selectedKeyframes);
   const snapping = useEditor((s) => s.snapping);
   const ripple = useEditor((s) => s.ripple);
   const canUndo = useEditor((s) => s.canUndo);
@@ -77,6 +81,18 @@ export function EditorContextMenu({ menu, onClose }: { menu: ContextMenuState; o
       ...(removable ? [plain('remove', 'Remove track', () => { s().removeTrack(track.id); s().timeline?.refocus(); })] : []),
       plain('add-overlay', 'Add overlay track', () => s().addTrack('overlay')),
       plain('add-audio', 'Add audio track', () => s().addTrack('audio'))
+    ];
+  } else if (t.kind === 'keyframe') {
+    // The refs are the selected keys, or the keys on the pressed frame when none of them is selected (A-E7-10).
+    const el = elements.find((x) => x.id === t.elementId) as AnimatableElement | undefined;
+    const onFrame = getElementKeyframes(el?.animations).filter((k) => k.time === t.time).map((k) => ({ elementId: t.elementId, path: k.propertyPath, keyId: k.id }));
+    const chosen = selectedKeyframes.filter((r) => onFrame.some((f) => f.keyId === r.keyId));
+    const refs = chosen.length > 0 ? selectedKeyframes : onFrame;
+    body = [
+      plain('linear', 'Linear', () => s().execute(setInterpolation(refs, 'linear'))),
+      plain('hold', 'Hold', () => s().execute(setInterpolation(refs, 'hold'))),
+      plain('bezier', 'Bezier', () => s().execute(setInterpolation(refs, 'bezier'))),
+      plain('delete', 'Delete keyframe', () => { s().selectKeyframes([]); s().execute(deleteKeyframes(refs)); }),
     ];
   } else if (t.kind === 'marker') {
     const marker = project.markers.find((m) => m.id === t.markerId);

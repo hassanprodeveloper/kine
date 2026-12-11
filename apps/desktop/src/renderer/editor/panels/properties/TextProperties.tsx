@@ -5,6 +5,7 @@ import { defaultTextStyle, type EditorElement, type EditorTextStyle } from '@kin
 import type { Key } from 'react-aria-components/Select';
 import { Heading, NumberField, Select, SelectItem, Separator, Switch, TextArea, TextField, ToggleButton, ToggleButtonGroup } from '../../../ui/kit';
 import { SYSTEM_FONTS } from '../../render/text/fonts';
+import { KeyframeToggle, useResolved } from './KeyframeToggle';
 import { updateElementCommand, type ElementPatch } from '../../overlays/update';
 import { useEditor } from '../../store/context';
 import styles from '../panels.module.css';
@@ -41,7 +42,8 @@ function ColorField({ label, value, onCommit }: { label: string; value: string; 
 
 export default function TextProperties({ element }: { element: TextElement }) {
   const execute = useEditor((s) => s.execute);
-  const style: EditorTextStyle = element.style ?? defaultTextStyle();
+  const resolved = useResolved(element);
+  const style: EditorTextStyle = resolved.style ?? element.style ?? defaultTextStyle();
   const [draft, setDraft] = useState(element.content);
   const [prevContent, setPrevContent] = useState(element.content);
   if (prevContent !== element.content) {
@@ -81,7 +83,10 @@ export default function TextProperties({ element }: { element: TextElement }) {
         ))}
       </Select>
       <NumberField label="Size" minValue={5} maxValue={300} value={style.fontSize} onChange={(v) => { if (Number.isFinite(v) && v !== style.fontSize) setStyle({ fontSize: v }, 'Size'); }} />
-      <ColorField label="Color" value={style.color} onCommit={(v) => setStyle({ color: v }, 'Color')} />
+      <div className={styles.fieldRow}>
+        <ColorField label="Color" value={style.color} onCommit={(v) => setStyle({ color: v }, 'Color')} />
+        <KeyframeToggle element={element} paths="style.color" label="Color" />
+      </div>
       <Separator className={styles.sep} />
       <ToggleButtonGroup aria-label="Style" selectionMode="multiple" selectedKeys={marks} onSelectionChange={(k) => onMarks(new Set(k))}>
         <ToggleButton id="bold" aria-label="Bold" variant="secondary"><Bold /></ToggleButton>
@@ -103,7 +108,10 @@ export default function TextProperties({ element }: { element: TextElement }) {
       <Switch isSelected={style.background.enabled} onChange={(on) => setStyle({ background: { enabled: on } }, 'Background')}>Background</Switch>
       {style.background.enabled ? (
         <>
-          <ColorField label="Background color" value={style.background.color} onCommit={(v) => setStyle({ background: { color: v } }, 'Background color')} />
+          <div className={styles.fieldRow}>
+            <ColorField label="Background color" value={style.background.color} onCommit={(v) => setStyle({ background: { color: v } }, 'Background color')} />
+            <KeyframeToggle element={element} paths="style.background.color" label="Background color" />
+          </div>
           <NumberField label="Corner radius" minValue={0} value={style.background.cornerRadius} onChange={(v) => { if (Number.isFinite(v) && v !== style.background.cornerRadius) setStyle({ background: { cornerRadius: v } }, 'Corner radius'); }} />
         </>
       ) : null}
