@@ -74,5 +74,5 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
-  ...ex(EXTERNAL, 'look.setVoiceRef'),
+  ...ex(EXTERNAL, 'look.setVoiceRef', 'transcribe.downloadModel', 'transcribe.cancelDownload', 'transcribe.removeModel'),
 ];

@@ -30,3 +30,4 @@ export * from "./editor";
 export * from "./director";
 export * from "./treatment";
 export * from "./sequence";
+export * from "./transcribe";

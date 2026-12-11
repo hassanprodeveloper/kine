@@ -35,3 +35,4 @@ export * from "./editor";
 export * from "./director-last-review";
 export * from "./treatment";
 export * from "./history";
+export * from "./transcribe";

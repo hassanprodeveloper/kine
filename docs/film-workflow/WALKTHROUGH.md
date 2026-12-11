@@ -303,3 +303,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `look.setVoiceRef` | runs ffmpeg or another external process; the headless host has none |
+| `transcribe.downloadModel` | downloads a model from Hugging Face; the headless walkthrough makes no network call |
+| `transcribe.cancelDownload` | acts only on a running model download (E8-T01b), which the walkthrough never starts |
+| `transcribe.removeModel` | removes files under the app-level model folder, outside the walkthrough film |

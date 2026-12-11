@@ -37,6 +37,8 @@
   tmp/                            .part files, scratch; cleaned on open
 ```
 
+App-level, outside every project folder: `<userData>/models/transcribe/<modelId>/<revision>/` holds the local transcription model files (E8-T01b; shared by every film, re-downloadable, removed by `transcribe.removeModel`; `.part` files exist only while a download runs).
+
 | Rule | Decision |
 |---|---|
 | Folders named once | Created at entity creation from slug/number; renames and reorders never move files (PRD). |

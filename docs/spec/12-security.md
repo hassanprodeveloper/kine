@@ -113,6 +113,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 | Media import | copy into project (never reference external paths); probe with ffprobe before accepting |
 | Render-path sink (E4-T03b) | the main-process sink receives only frames and PCM from the renderer; paths and ffmpeg args come only from the engine, and no path is ever echoed (the end message is the last ffmpeg line with path-like tokens masked, at most 300 chars) |
 | Downloads | only from URLs returned by the provider API for that job; HTTPS required |
+| Transcription model downloads (E8-T01b) | `https` only, first request to `huggingface.co`; redirects are followed by hand and only to `https` hosts that are `ALLOWED_MODEL_HOSTS` or their `.hf.co` subdomains (`packages/core/src/transcribe/models.ts`); any other host or `http` fails the download. No token or credential is sent; no URL reaches a log, event or error; files are written to `<file>.part`, checked by size (and sha256 for `.onnx`), then renamed |
 
 ## 8. Data honesty (onboarding + README text)
 
@@ -120,6 +121,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 |---|---|---|
 | Image/video providers (BytePlus, Kling, MiniMax, OpenAI, Google) | prompts, reference images/videos/audio, settings | each generation / identity registration |
 | Anthropic (through the user's own Claude Code CLI and their account) | script text, film context, shot specs, skills, sheet images and draft frames read by Claude | each LLM step |
+| Hugging Face (`huggingface.co` and the redirect hosts under `hf.co` that E8-T01a lists) | requests for the chosen model's files only; no audio, no project data | only when the user confirms a model download (E8-T01b) |
 | Kine authors | **nothing** — no server, no telemetry, no crash uploads | never |
 
 ## Open items
