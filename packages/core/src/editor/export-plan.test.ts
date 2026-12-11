@@ -135,4 +135,42 @@ describe('planEditorExport', () => {
     expect(p.path).toBe('fast');
     expect(p.reasons).toEqual([]);
   });
+  describe('E7 reasons (A-E7-4)', () => {
+    const blur = { id: 'fx', type: 'blur' as const, params: { intensity: 10 }, enabled: true };
+    const effEl = (id: string, startTime: number, duration: number): EditorElement => ({ ...base, id, type: 'effect', effectType: 'blur', params: { intensity: 5 }, startTime, duration });
+    const key = { id: 'k', time: 0, value: 1, segmentToNext: 'linear' as const, tangentMode: 'auto' as const };
+    it('an enabled effect on a main clip adds effect only', () => {
+      const r = planEditorExport(doc([vid('a', 0, 10 * F, { effects: [blur] })]), 24);
+      expect([r.path, r.reasons]).toEqual(['render', ['effect']]);
+    });
+    it('a disabled effect adds nothing', () => {
+      const r = planEditorExport(doc([vid('a', 0, 10 * F, { effects: [{ ...blur, enabled: false }] })]), 24);
+      expect([r.path, r.reasons]).toEqual(['fast', []]);
+    });
+    it('an effect element on an overlay adds effect (with overlay)', () => {
+      const r = planEditorExport(doc([vid('a', 0, 10 * F)], { overlay: [track('o', [effEl('e', 0, 10 * F)])] }), 24);
+      expect(r.reasons).toEqual(['overlay', 'effect']);
+    });
+    it('a hidden effect element adds nothing', () => {
+      const r = planEditorExport(doc([vid('a', 0, 10 * F)], { overlay: [track('o', [{ ...effEl('e', 0, 10 * F), hidden: true }])] }), 24);
+      expect(r.reasons).toEqual([]);
+    });
+    it('a mask adds mask; an animation adds animation', () => {
+      const mask = { id: 'm', type: 'ellipse' as const, params: { feather: 0, inverted: false, strokeColor: '#ffffff', strokeWidth: 0, strokeAlign: 'center' as const, centerX: 0, centerY: 0, width: 1, height: 1, rotation: 0, scale: 1 } };
+      expect(planEditorExport(doc([vid('a', 0, 10 * F, { masks: [mask] })]), 24).reasons).toEqual(['mask']);
+      expect(planEditorExport(doc([vid('a', 0, 10 * F, { animations: { opacity: { keys: [key] } } })]), 24).reasons).toEqual(['animation']);
+      expect(planEditorExport(doc([vid('a', 0, 10 * F, { animations: {} })]), 24).reasons).toEqual([]);
+    });
+    it('background adds background unless it is black colour', () => {
+      const withBg = (background: EditorProject['background']) => ({ ...doc(three()), background });
+      expect(planEditorExport(withBg({ type: 'color', color: '#000000' }), 24).path).toBe('fast');
+      expect(planEditorExport(withBg({ type: 'color', color: '#101010' }), 24).reasons).toEqual(['background']);
+      expect(planEditorExport(withBg({ type: 'blur', intensity: 10 }), 24).reasons).toEqual(['background']);
+    });
+    it('orders volume, effect, mask, animation, background, muted', () => {
+      const p = doc([vid('a', 0, 10 * F, { volume: -6, sourceAudio: false, effects: [blur], animations: { opacity: { keys: [key] } } })]);
+      p.background = { type: 'blur', intensity: 10 };
+      expect(planEditorExport(p, 24).reasons).toEqual(['volume', 'effect', 'animation', 'background', 'muted']);
+    });
+  });
 });

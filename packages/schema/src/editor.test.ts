@@ -39,11 +39,11 @@ describe("editor project", () => {
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), extra: 1 }).success).toBe(false);
     expect(EditorProjectSchema.safeParse(withMain(clip({ extra: 1 }))).success).toBe(false);
   });
-  it("writes version 5, refuses version 3 (the store migrates it) and version 6", () => {
-    expect(emptyEditorProject().version).toBe(5);
+  it("writes version 6, refuses version 3 (the store migrates it) and version 7", () => {
+    expect(emptyEditorProject().version).toBe(6);
     expect(EditorProjectSchema.safeParse(emptyEditorProject()).success).toBe(true);
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(false);
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 6 }).success).toBe(false);
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 7 }).success).toBe(false);
   });
   it("excluded defaults to [] and refuses a duplicate pair", () => {
     const rest: Record<string, unknown> = { ...emptyEditorProject() };
@@ -201,5 +201,83 @@ describe("EditorWaveformSchema (E5-T03a)", () => {
     ["extra key", { extra: 1 }],
   ])("refuses %s", (_n, over) => {
     expect(EditorWaveformSchema.safeParse({ ...ok, ...over }).success).toBe(false);
+  });
+});
+
+// E7-T02a (A-E7-3, A-E7-9): effects, masks, animations, effect layers, background.
+const blur = (over: Record<string, unknown> = {}) => ({ id: "fx1", type: "blur", params: { intensity: 15 }, enabled: true, ...over });
+const baseMask = { feather: 0, inverted: false, strokeColor: "#ffffff", strokeWidth: 0, strokeAlign: "center" };
+const boxMask = (type: string, over: Record<string, unknown> = {}) => ({ id: "m1", type, params: { ...baseMask, centerX: 0, centerY: 0, width: 0.5, height: 0.5, rotation: 0, scale: 1, ...over } });
+const key = (id: string, time: number, value: unknown = 0, over: Record<string, unknown> = {}) => ({ id, time, value, segmentToNext: "linear", tangentMode: "auto", ...over });
+const effectEl = (over: Record<string, unknown> = {}) => ({ id: "ef", name: "fx", type: "effect", effectType: "blur", params: { intensity: 20 }, ...meta, ...over });
+
+describe("editor project v6 (A-E7-3)", () => {
+  it("effects: blur 0..100, unique ids, on the five visual types, not on audio", () => {
+    expect(ok(withOverlay(text({ effects: [blur()] })))).toBe(true);
+    expect(ok(withOverlay(sticker({ effects: [blur()] })))).toBe(true);
+    expect(ok(withOverlay(graphic({ effects: [blur({ enabled: false })] })))).toBe(true);
+    expect(ok(withMain(clip({ effects: [blur(), blur({ id: "fx2", params: { intensity: 100 } })] })))).toBe(true);
+    expect(ok(withMain(clip({ effects: [blur({ params: { intensity: 101 } })] })))).toBe(false);
+    expect(ok(withMain(clip({ effects: [blur({ params: { intensity: -1 } })] })))).toBe(false);
+    expect(ok(withMain(clip({ effects: [blur({ type: "glow" })] })))).toBe(false);
+    expect(ok(withMain(clip({ effects: [blur(), blur()] })))).toBe(false);
+    const a = { id: "a", name: "a", type: "audio", assetId: "x", muted: false, ...meta, effects: [blur()] };
+    expect(ok({ ...emptyEditorProject(), tracks: { ...emptyEditorProject().tracks, audio: [{ id: "a1", name: "A", muted: false, hidden: false, elements: [a] }] } })).toBe(false);
+  });
+  it("masks: nine types, at most one, video/image/graphic only", () => {
+    for (const t of ["rectangle", "ellipse", "heart", "diamond", "star", "cinematic-bars"]) expect(ok(withMain(clip({ masks: [boxMask(t)] })))).toBe(true);
+    expect(ok(withMain(clip({ masks: [{ id: "m", type: "split", params: { ...baseMask, centerX: 0, centerY: 0, rotation: 0 } }] })))).toBe(true);
+    const textMask = { id: "m", type: "text", params: { ...baseMask, content: "A", fontSize: 40, fontFamily: "Arial", fontWeight: "bold", fontStyle: "normal", textDecoration: "none", letterSpacing: 0, lineHeight: 1.2, centerX: 0, centerY: 0, rotation: 0, scale: 1 } };
+    expect(ok(withMain(clip({ masks: [textMask] })))).toBe(true);
+    const pt = (id: string, x: number, y: number) => ({ id, x, y, inX: 0, inY: 0, outX: 0, outY: 0 });
+    const free = { id: "m", type: "freeform", params: { ...baseMask, path: [pt("a", 0, 0), pt("b", 1, 0), pt("c", 1, 1)], closed: true, centerX: 0, centerY: 0, rotation: 0, scale: 1 } };
+    expect(ok(withMain(clip({ masks: [free] })))).toBe(true);
+    expect(ok(withOverlay(graphic({ masks: [boxMask("star")] })))).toBe(true);
+    expect(ok(withMain({ id: "i", name: "i", type: "image", assetId: "a", ...meta, masks: [boxMask("heart")] }))).toBe(true);
+    expect(ok(withMain(clip({ masks: [boxMask("star"), { ...boxMask("heart"), id: "m2" }] })))).toBe(false);
+    expect(ok(withOverlay(text({ masks: [boxMask("star")] })))).toBe(false);
+    expect(ok(withOverlay(sticker({ masks: [boxMask("star")] })))).toBe(false);
+    expect(ok(withMain(clip({ masks: [boxMask("hexagon")] })))).toBe(false);
+    expect(ok(withMain(clip({ masks: [boxMask("star", { feather: -1 })] })))).toBe(false);
+    expect(ok(withMain(clip({ masks: [boxMask("star", { strokeWidth: -1 })] })))).toBe(false);
+    expect(ok(withMain(clip({ masks: [boxMask("star", { strokeColor: "red" })] })))).toBe(false);
+    expect(ok(withMain(clip({ masks: [boxMask("star", { strokeAlign: "above" })] })))).toBe(false);
+  });
+  it("effect element: overlay only, blur params, no visual fields", () => {
+    expect(ok(withOverlay(effectEl()))).toBe(true);
+    expect(ok(withMain(effectEl()))).toBe(false);
+    const p = emptyEditorProject();
+    expect(ok({ ...p, tracks: { ...p.tracks, audio: [{ id: "a1", name: "A", muted: false, hidden: false, elements: [effectEl()] }] } })).toBe(false);
+    expect(ok(withOverlay(effectEl({ params: { intensity: 101 } })))).toBe(false);
+    expect(ok(withOverlay(effectEl({ effectType: "glow" })))).toBe(false);
+    expect(ok(withOverlay(effectEl({ opacity: 1 })))).toBe(false);
+  });
+  it("animations: allowed paths, scalar and discrete channels, sorted unique keys", () => {
+    const anim = (animations: unknown) => ok(withOverlay(text({ animations })));
+    expect(anim({ "transform.x": { keys: [key("k1", 0, 0), key("k2", 120000, 50, { segmentToNext: "bezier", tangentMode: "broken", leftHandle: { dt: 10, dv: 1 }, rightHandle: { dt: 10, dv: -1 } })], extrapolation: { before: "hold", after: "linear" } }, opacity: { keys: [key("k1", 0, 1)] } })).toBe(true);
+    expect(anim({ "style.color": { keys: [{ id: "c1", time: 0, value: "#ff0000" }, { id: "c2", time: 100, value: "#00ff00" }] } })).toBe(true);
+    expect(anim({ "params.radius": { keys: [key("k", 0, 1)] }, "effects.fx1.params.intensity": { keys: [key("k", 0, 1)] } })).toBe(true);
+    expect(anim({ volume: { keys: [key("k", 0, 1)] } })).toBe(false);
+    expect(anim({ "transform.skew": { keys: [key("k", 0, 1)] } })).toBe(false);
+    expect(anim({ "style.color": { keys: [key("k", 0, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [{ id: "c", time: 0, value: "#ff0000" }] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 100, 1), key("k2", 0, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 0, 1), key("k2", 0, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 0, 1), key("k1", 5, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", -1, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 1.5, 1)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 0, Infinity)] } })).toBe(false);
+    expect(anim({ opacity: { keys: [key("k1", 0, 1, { segmentToNext: "hold" })] } })).toBe(false);
+    expect(ok(withOverlay(effectEl({ animations: {} })))).toBe(false);
+    expect(ok(withMain(clip({ animations: { "transform.x": { keys: [key("k", 0, 1)] } } })))).toBe(true);
+  });
+  it("background: colour or blur; absent is allowed", () => {
+    const p = emptyEditorProject();
+    expect(ok(p)).toBe(true);
+    expect(ok({ ...p, background: { type: "color", color: "#112233" } })).toBe(true);
+    expect(ok({ ...p, background: { type: "blur", intensity: 10 } })).toBe(true);
+    expect(ok({ ...p, background: { type: "blur", intensity: -1 } })).toBe(false);
+    expect(ok({ ...p, background: { type: "color", color: "red" } })).toBe(false);
+    expect(ok({ ...p, background: { type: "gradient" } })).toBe(false);
   });
 });

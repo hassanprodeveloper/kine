@@ -22,7 +22,7 @@ export function buildRenderScene(project: EditorProject): RootNode {
   for (const track of [project.tracks.main, ...[...project.tracks.overlay].reverse()]) {
     if (track.hidden) continue;
     for (const e of visibleSorted(track)) {
-      if (e.type === 'audio' || e.type === 'placeholder') continue;
+      if (e.type === 'audio' || e.type === 'placeholder' || e.type === 'effect') continue; // an effect layer draws nothing yet (E7-T02b)
       const base = {
         startTime: e.startTime,
         duration: e.duration,

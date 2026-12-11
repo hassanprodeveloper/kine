@@ -1,7 +1,7 @@
 import { frameOf, snapToFrame, type EditorElement, type EditorFps, type EditorProject, type EditorTrack } from '@kine/schema';
 
 // Export plan (E4-T01, A-E4-1, DL-134 (7)): pure cut list and cut-only classifier, no I/O.
-export type EditorExportReason = 'overlay' | 'audio_track' | 'image' | 'text' | 'transform' | 'retime' | 'volume' | 'muted' | 'gap';
+export type EditorExportReason = 'overlay' | 'audio_track' | 'image' | 'text' | 'transform' | 'retime' | 'volume' | 'effect' | 'mask' | 'animation' | 'background' | 'muted' | 'gap';
 export interface EditorExportSegment {
   elementId: string;
   assetId: string;
@@ -17,7 +17,7 @@ export interface EditorExportPlan {
   segments: EditorExportSegment[];
 }
 
-const ORDER: EditorExportReason[] = ['overlay', 'audio_track', 'image', 'text', 'transform', 'retime', 'volume', 'muted', 'gap'];
+const ORDER: EditorExportReason[] = ['overlay', 'audio_track', 'image', 'text', 'transform', 'retime', 'volume', 'effect', 'mask', 'animation', 'background', 'muted', 'gap'];
 
 const drawable = (t: EditorTrack): EditorElement[] => (t.hidden ? [] : t.elements.filter((e) => !e.hidden && e.type !== 'placeholder'));
 
@@ -39,6 +39,12 @@ export function planEditorExport(project: EditorProject, fps: EditorFps): Editor
   if (mainEls.some((e) => (e.type === 'video' || e.type === 'image') && ((e.transform !== undefined && !identity(e.transform)) || (e.opacity !== undefined && e.opacity < 1)))) reasons.add('transform');
   if (all.some((e) => (e.type === 'video' || e.type === 'audio') && e.retime !== undefined && e.retime.rate !== 1)) reasons.add('retime');
   if (mainEls.some((e) => e.type === 'video' && e.volume !== undefined && e.volume !== 0)) reasons.add('volume');
+  // E7 (A-E7-4): effects, masks, animations and a non-default background need the render path.
+  if (all.some((e) => e.type === 'effect' || ('effects' in e && e.effects?.some((f) => f.enabled)))) reasons.add('effect');
+  if (mainEls.some((e) => 'masks' in e && e.masks !== undefined && e.masks.length > 0)) reasons.add('mask');
+  if (mainEls.some((e) => 'animations' in e && e.animations !== undefined && Object.keys(e.animations).length > 0)) reasons.add('animation');
+  const bg = project.background;
+  if (bg !== undefined && !(bg.type === 'color' && bg.color.toLowerCase() === '#000000')) reasons.add('background');
   if (mainEls.some((e) => e.type === 'video' && e.sourceAudio === false)) reasons.add('muted');
   if (main.muted && mainEls.length > 0) reasons.add('muted');
   if (mainEls.some((e) => e.type === 'video' && e.muted)) reasons.add('muted');
