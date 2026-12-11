@@ -4,10 +4,13 @@ import { emptyEditorProject, type EditorProject } from '@kine/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorStoreProvider } from '../store/context';
 import { createEditorStore } from '../store/editor-store';
+import { insertOverlayCommand, textElement } from '../overlays/insert';
 import MediaPanel from './MediaPanel';
 import PropertiesPanel, { shotTake } from './PropertiesPanel';
 
 afterEach(cleanup);
+// jsdom has no Web Animations; the Tabs selection indicator reads them.
+if (!('getAnimations' in Element.prototype)) Object.assign(Element.prototype, { getAnimations: () => [] });
 
 const F = 5000; // one frame at 24 fps
 function film(): EditorProject {
@@ -88,5 +91,31 @@ describe('Media and Properties panels (DL-134)', () => {
     expect(v('Duration')).toBe('00:00:01:00');
     expect(v('Status')).toBe('No ready take');
     expect(screen.queryByText('Source in')).toBeNull();
+  });
+});
+
+describe('Text tab and TextProperties (E6-T02)', () => {
+  it('the Text tab adds a text element through execute', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add text' }));
+    const el = store.getState().project.tracks.overlay[0]?.elements[0];
+    expect(el?.type).toBe('text');
+    expect(store.getState().selectedId).toBe(el?.id);
+  });
+
+  it('commits the content once on blur', () => {
+    const { store, ui } = setup();
+    store.getState().execute(insertOverlayCommand(textElement()));
+    const spy = vi.spyOn(store.getState(), 'execute');
+    store.setState({ execute: spy });
+    render(ui);
+    const box = screen.getByRole('textbox', { name: 'Text' });
+    fireEvent.change(box, { target: { value: 'Hello' } });
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.blur(box);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(store.getState().project.tracks.overlay[0]?.elements[0]?.name).toBe('Hello');
   });
 });

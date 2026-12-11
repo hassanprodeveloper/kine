@@ -2,13 +2,14 @@
 import { formatTimecode, type EditorElement } from '@kine/schema';
 import { useStore } from 'zustand';
 import { kineStore } from '../../store';
-import { GridList, GridListHeader, GridListItem, GridListSection, Text } from '../../ui/kit';
+import { Button, GridList, GridListHeader, GridListItem, GridListSection, Tab, TabList, TabPanel, Tabs, Text } from '../../ui/kit';
 import { posterUrl } from '../media/url';
 import { allElements, sceneOf } from '../store/selectors';
 import { useEditor } from '../store/context';
+import { insertOverlayCommand, textElement } from '../overlays/insert';
 import styles from './panels.module.css';
 
-export default function MediaPanel() {
+function MediaList() {
   const project = useEditor((s) => s.project);
   const fps = useEditor((s) => s.fps);
   const selectedId = useEditor((s) => s.selectedId);
@@ -68,5 +69,25 @@ export default function MediaPanel() {
         </GridListSection>
       ))}
     </GridList>
+  );
+}
+
+/** The Media panel (E6-T02): the clip list and a Text tab that adds a text overlay at the playhead (A-E6-7). */
+export default function MediaPanel() {
+  const ready = useEditor((s) => s.status === 'ready');
+  const execute = useEditor((s) => s.execute);
+  return (
+    <Tabs className={styles.tabs}>
+      <TabList aria-label="Media panel">
+        <Tab id="media">Media</Tab>
+        <Tab id="text">Text</Tab>
+      </TabList>
+      <TabPanel id="media" className={styles.tabPanel}>
+        <MediaList />
+      </TabPanel>
+      <TabPanel id="text" className={styles.tabPanel}>
+        <Button variant="secondary" isDisabled={!ready} onPress={() => execute(insertOverlayCommand(textElement()))}>Add text</Button>
+      </TabPanel>
+    </Tabs>
   );
 }

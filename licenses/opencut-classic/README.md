@@ -53,6 +53,9 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `text/{layout,background,typography,primitives,measure-element}.ts`, `nodes/text-node.ts` | `apps/desktop/src/renderer/editor/render/text/*`, `render/nodes/text-node.ts` | E6-T01c | positional args; Kine `EditorTextStyle`; padding and offset scale by stage height / 1080 (A-E6-T01c-1); animation dropped |
 | `nodes/{graphic,sticker}-node.ts`, `graphics/*`, `params/*`, `stickers/*` | `apps/desktop/src/renderer/editor/render/nodes/*`, `render/graphics/*`, `render/stickers/*` | E6-T01c | see the E6-T01c report: only the `shapes` provider; an unknown key draws nothing; hex defaults built by `hexColor` |
 | (no upstream) | `apps/desktop/src/renderer/editor/playback/playback-manager.ts`, `export/video.ts` | E6-T01d | preview and export call `buildRenderScene` and `drawFrame`; the old single-clip modules are gone |
+| `fonts/system-fonts.ts` | `apps/desktop/src/renderer/editor/render/text/fonts.ts` | E6-T02 | the nine system families only; Google fonts and the font atlas not ported (A-E6-5) |
+| `timeline/creation.ts` | `.../overlays/insert.ts` | E6-T02 | `DEFAULT_NEW_ELEMENT_DURATION` and the text element defaults; one pure `Command` placed through `resolveTrackPlacement` and `buildEmptyTrack` (A-E6-7) |
+| `timeline/defaults.ts`, `commands/timeline/element/update-elements.ts` | `.../overlays/update.ts` | E6-T02 | text defaults come from `defaultTextStyle()` in the schema; the update is a patch merge into one element (A-E6-9) |
 
 ## Paths per slice
 

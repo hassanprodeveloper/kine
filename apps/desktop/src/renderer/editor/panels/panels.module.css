@@ -116,3 +116,34 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+/* E6-T02: the Media panel tabs; panels fill the card and the text controls stack on the 4 px scale. */
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* E6-T02: Properties groups are 1 px hairlines on the border token; every field is as wide as the panel content. */
+.sep.sep {
+  align-self: stretch;
+  width: auto;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.field.field {
+  width: 100%;
+}

@@ -4,6 +4,7 @@ import { Heading, Text } from '../../ui/kit';
 import { elementById, sceneOf } from '../store/selectors';
 import { useEditor } from '../store/context';
 import { usePlaceholderStatus } from '../timeline/Placeholder';
+import TextProperties from './properties/TextProperties';
 import styles from './panels.module.css';
 
 /** `SH02 · T03` from a name like `S001_SH02_T03`; a dash when the name carries no numbers. */
@@ -19,6 +20,8 @@ export default function PropertiesPanel() {
   const el: EditorElement | undefined = selectedId === null ? undefined : elementById(project, selectedId);
   const status = usePlaceholderStatus(el?.type === 'placeholder' ? el.shotId : null);
   if (el === undefined) return <Text className={styles.quiet}>Select a clip to see its properties</Text>;
+
+  if (el.type === 'text') return <TextProperties key={el.id} element={el} />;
 
   const scene = sceneOf(project, el.id);
   const sceneLabel = project.markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? '—';
