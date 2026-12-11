@@ -58,10 +58,10 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `timeline/defaults.ts`, `commands/timeline/element/update-elements.ts` | `.../overlays/update.ts` | E6-T02 | text defaults come from `defaultTextStyle()` in the schema; the update is a patch merge into one element (A-E6-9) |
 | `timeline/creation.ts` (new element defaults) | `.../overlays/elements.ts` | E6-T03 | image, sticker and graphic element factories with identity transform and opacity 1; graphic params are the definition defaults (A-E6-7) |
 | `stickers/index.ts` (browse, search), `graphics/index.ts` (previews), `components/editor/panels/assets/*` (behaviour only) | `.../panels/MediaPanel.tsx` | E6-T03 | the panels call the shapes provider `search` and `buildGraphicPreviewUrl`; UI rebuilt on `K/`, no upstream markup copied |
-| `preview/preview-coords.ts` | `apps/desktop/src/renderer/editor/preview/transform/coords.ts` | E6-T04 | screen, stage and reference conversions on the stage height 1080 (A-E6-2) |
-| `preview/element-bounds.ts` | `.../preview/transform/bounds.ts` | E6-T04 | boxes through `render/geometry.ts` `nodeMatrix`; video and image contained, graphic 512, sticker 200, text measured |
-| `preview/hit-test.ts` | `.../preview/transform/hit-test.ts` | E6-T04 | topmost visible element under a point in the A-E6-3 order |
-| `preview/controllers/transform-handle-controller.ts`, `preview/components/transform-handles.tsx` (behaviour) | `.../preview/transform/handles.ts`, `.../preview/TransformHandles.tsx` | E6-T04 | move, uniform corner scale (min 0.01), rotate with 15 degree snap; UI rebuilt with tokens; snapping guides not ported |
+| `preview/preview-coords.ts` | `apps/desktop/src/renderer/editor/preview/transform/coords.ts` | E6-T04 | behaviour only, written fresh: screen, stage and reference conversions on the stage height 1080 (A-E6-2) |
+| `preview/element-bounds.ts` | `.../preview/transform/bounds.ts` | E6-T04 | behaviour only, written fresh: boxes through `render/geometry.ts` `nodeMatrix`; video and image contained, graphic 512, sticker 200, text measured |
+| `preview/hit-test.ts` | `.../preview/transform/hit-test.ts` | E6-T04 | behaviour only, written fresh: topmost visible element under a point in the A-E6-3 order |
+| `preview/controllers/transform-handle-controller.ts`, `preview/components/transform-handles.tsx` (behaviour) | `.../preview/transform/handles.ts`, `.../preview/TransformHandles.tsx` | E6-T04 | behaviour only, written fresh: move, uniform corner scale (min 0.01), rotate with 15 degree snap; UI rebuilt with tokens; snapping guides not ported |
 
 ## Paths per slice
 
