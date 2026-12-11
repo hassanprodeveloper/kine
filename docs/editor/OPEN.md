@@ -85,7 +85,8 @@
 
 | Fact | Needed by | Resolved by |
 |---|---|---|
-| Freesound search endpoint, token auth, rate limit, licence field values, preview URL terms | E5 | `kine-researcher` (`kine-external-facts`) before E5 code |
+| Freesound search endpoint, token auth, rate limit, licence field values, preview URL terms | E5 | **Researched 2026-12-11** (kine-researcher, official freesound.org pages): `docs/editor/research/freesound.md`. Confirmed: `GET https://freesound.org/apiv2/search/`, `Authorization: Token <key>`, page_size max 150, 60 req/min and 2000/day, licence names "Creative Commons 0" / "Attribution" / "Attribution NonCommercial", original download needs OAuth2. Still UNVERIFIED (E5 contract test or live check before code depends on them): the exact CC0+CC-BY filter string, the `license` field form (name or URL), whether previews need the token, per-user keys under the "one key per Application" term |
+| Freesound defaults for E5 (parent ruling 2026-12-11, owner may overrule) | E5 | (a) each user registers and enters their own Freesound API key (vault), Kine ships no shared key; (b) import uses the `preview-hq-mp3` with a token, original-file download via OAuth2 is out of E5; (c) results are filtered to CC0 and CC-BY client-side on the `license` value as well as in the query, so a NonCommercial sound can never be imported; (d) the clip stores name, author, licence and sound URL for the credit line |
 | mediabunny API surface used (probe, thumbnails, demux) | E1 | builder reads the pinned package types; contract test |
 | opencut-wasm API and WebGPU requirements | E7 | spike E7-T01 |
 | ffmpeg: `-ss`/`-t` before `-i` with a re-encode gives frame-exact segments; the concat demuxer (`-f concat -safe 0 -i list.txt -c copy`) joins same-setting segments with output duration = sum | E4-T02 | real-ffmpeg contract test in `media/editor-export.ffmpeg.test.ts` (skipped without ffmpeg); `kine-researcher` cites ffmpeg docs before close |
