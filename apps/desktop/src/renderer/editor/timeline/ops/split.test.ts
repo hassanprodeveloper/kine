@@ -83,3 +83,27 @@ describe('splitCommand', () => {
     expect(splitCommand({ at: S, keep: 'both' }).label).toBe('Split');
   });
 });
+
+describe('splitCommand keeps keyframes (E7-T04a, A-E7-9)', () => {
+  const k = (id: string, time: number, value: number) => ({ id, time, value, segmentToNext: 'linear' as const, tangentMode: 'auto' as const });
+  it('divides channels at the cut: right keys shift to 0, a key lands on the cut', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[0]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 4 * S, 1)] } } });
+    const r = splitCommand({ at: S, keep: 'both' }).apply(p, ctx(['a']))!;
+    const [l, rt] = r.project.tracks.main.elements as unknown as { animations: { opacity: { keys: { time: number; value: number }[] } } }[];
+    expect(l!.animations.opacity.keys.map((x) => [x.time, x.value])).toEqual([[0, 0], [S, 0.25]]);
+    expect(rt!.animations.opacity.keys.map((x) => [x.time, x.value])).toEqual([[0, 0.25], [3 * S, 1]]);
+    expect(() => EditorProjectSchema.parse(r.project)).not.toThrow();
+  });
+  it('keeping one side keeps only its keys', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[0]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 4 * S, 1)] } } });
+    const r = splitCommand({ at: S, keep: 'right' }).apply(p, ctx(['a']))!;
+    const [rt] = r.project.tracks.main.elements as unknown as { animations: { opacity: { keys: { time: number }[] } } }[];
+    expect(rt!.animations.opacity.keys.map((x) => x.time)).toEqual([0, 3 * S]);
+  });
+  it('a clip without animations gets none', () => {
+    const r = splitCommand({ at: S, keep: 'both' }).apply(project(), ctx(['a']))!;
+    expect('animations' in r.project.tracks.main.elements[0]!).toBe(false);
+  });
+});

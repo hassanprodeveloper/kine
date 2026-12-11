@@ -25,7 +25,7 @@ export function visibleAt(project: EditorProject, time: number): EditorElement[]
 export function hitTest(project: EditorProject, time: number, point: Point, stage: Stage, sources: BoundsSources): string | null {
   const list = visibleAt(project, time);
   for (let i = list.length - 1; i >= 0; i--) {
-    if (containsPoint(elementBounds(list[i]!, stage, sources), point)) return list[i]!.id;
+    if (containsPoint(elementBounds(list[i]!, stage, sources, time), point)) return list[i]!.id;
   }
   return null;
 }

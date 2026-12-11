@@ -5,6 +5,7 @@ import type { EditorElement, EditorProject, EditorTrack } from '@kine/schema';
 import type { Command } from '../../commands/types';
 import { computeGroupResize } from '../group-resize/compute-resize';
 import { rateOf } from '../../audio/retime';
+import { clampAnimationsToDuration, shiftAnimations, type ElementAnimations } from '../../animation';
 import type { ResizeMember, ResizeSide } from '../group-resize/types';
 
 const trackList = (p: EditorProject): EditorTrack[] => [p.tracks.main, ...p.tracks.overlay, ...p.tracks.audio];
@@ -49,7 +50,16 @@ export function trimCommand({ ids, side, deltaTime }: { ids: readonly string[]; 
       for (const t of trackList(next)) {
         t.elements = t.elements.map((e): EditorElement => {
           const u = byId.get(e.id);
-          return u ? ({ ...e, startTime: u.startTime, duration: u.duration, trimStart: u.trimStart, trimEnd: u.trimEnd } as EditorElement) : e;
+          if (!u) return e;
+          const moved = { ...e, startTime: u.startTime, duration: u.duration, trimStart: u.trimStart, trimEnd: u.trimEnd } as EditorElement;
+          const old = (e as { animations?: ElementAnimations }).animations;
+          if (old === undefined) return moved;
+          // Keys stay on their source frames: a moved start shifts them by the opposite delta, then they are clamped to the new length (A-E7-9).
+          const animations = clampAnimationsToDuration({ animations: shiftAnimations({ animations: old, delta: e.startTime - u.startTime }), duration: u.duration });
+          const next = moved as EditorElement & { animations?: ElementAnimations };
+          if (animations === undefined) delete next.animations;
+          else next.animations = animations;
+          return next;
         });
         t.elements.sort((a, b) => a.startTime - b.startTime);
       }

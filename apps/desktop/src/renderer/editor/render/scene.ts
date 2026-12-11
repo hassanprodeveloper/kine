@@ -58,6 +58,7 @@ export function buildRenderScene(project: EditorProject): RootNode {
         ...(e.type === 'video' && e.retime !== undefined ? { rate: e.retime.rate } : {}),
         transform: e.transform ?? identityTransform(),
         opacity: e.opacity ?? 1,
+        ...(e.animations !== undefined ? { animations: e.animations } : {}),
         elementId: e.id,
         trackId: track.id,
       };

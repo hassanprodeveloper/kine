@@ -2,6 +2,7 @@
 // Ported in shape from opencut-classic (pinned cf5e79e9) apps/web/src/preview/element-bounds.ts.
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import { identityTransform, type EditorElement } from '@kine/schema';
+import { resolveAnimated, type ElementAnimations } from '../../animation';
 import { containRect, nodeMatrix, stageScale, type Stage } from '../../render/geometry';
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from '../../render/graphics';
 import { STICKER_BOX_SIZE } from '../../render/nodes/sticker-node';
@@ -46,9 +47,11 @@ function baseRect(e: EditorElement, stage: Stage, sources: BoundsSources): { lef
 }
 const centred = (width: number, height: number) => ({ left: -width / 2, top: -height / 2, width, height });
 
-/** The rotated box of a visual element: the base rect through `nodeMatrix`. */
-export function elementBounds(e: EditorElement, stage: Stage, sources: BoundsSources): Bounds {
-  const t = ('transform' in e ? e.transform : undefined) ?? identityTransform();
+/** The rotated box of a visual element: the base rect through `nodeMatrix`. With `time` (timeline ticks, the playhead) the transform is the animated one, as drawn (E7-T04a). */
+export function elementBounds(e: EditorElement, stage: Stage, sources: BoundsSources, time?: number): Bounds {
+  const base = ('transform' in e ? e.transform : undefined) ?? identityTransform();
+  const animations = (e as { animations?: ElementAnimations }).animations;
+  const t = time === undefined || animations === undefined ? base : resolveAnimated({ transform: base, animations }, Math.max(0, time - e.startTime)).transform;
   const m = nodeMatrix(t, stage);
   const r = baseRect(e, stage, sources);
   const at = (x: number, y: number): Point => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });

@@ -4,6 +4,15 @@
 import { snapToFrame, ticksPerFrame, type EditorElement, type EditorProject, type EditorTrack } from '@kine/schema';
 import type { Command } from '../../commands/types';
 import { rateOf } from '../../audio/retime';
+import { splitAnimationsAtTime, type ElementAnimations } from '../../animation';
+
+/** Set or drop `animations` on a copy of the element (the schema keeps the key absent when empty). */
+function withAnimations(e: EditorElement, animations: ElementAnimations | undefined): EditorElement {
+  const next = { ...e } as EditorElement & { animations?: ElementAnimations };
+  if (animations === undefined) delete next.animations;
+  else next.animations = animations;
+  return next;
+}
 
 export type SplitKeep = 'both' | 'left' | 'right';
 const LABELS: Record<SplitKeep, string> = { both: 'Split', left: 'Split and remove right', right: 'Split and remove left' };
@@ -36,8 +45,9 @@ export function splitCommand({ at, keep }: { at: number; keep: SplitKeep }): Com
           const leftDur = t - e.startTime;
           const rightDur = e.duration - leftDur;
           const rate = e.type === 'video' || e.type === 'audio' ? rateOf(e) : 1; // timeline ticks → source ticks
-          const left = { ...e, duration: leftDur, trimEnd: e.trimEnd + Math.round(rightDur * rate), origin: 'user' } as EditorElement;
-          const right = { ...e, id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + Math.round(leftDur * rate), origin: 'user' } as EditorElement;
+          const parts = splitAnimationsAtTime({ animations: (e as { animations?: ElementAnimations }).animations, splitTime: leftDur }); // keys are ticks from the element start (A-E7-9)
+          const left = { ...withAnimations(e, parts.left), duration: leftDur, trimEnd: e.trimEnd + Math.round(rightDur * rate), origin: 'user' } as EditorElement;
+          const right = { ...withAnimations(e, parts.right), id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + Math.round(leftDur * rate), origin: 'user' } as EditorElement;
           targets.push(e.id, rightId);
           if (keep !== 'right') kept.push(e.id);
           if (keep !== 'left') kept.push(rightId);

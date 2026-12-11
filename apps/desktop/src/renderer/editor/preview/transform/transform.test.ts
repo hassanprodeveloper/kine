@@ -112,3 +112,21 @@ describe('drags', () => {
     expect(snapped.rotate % 15).toBe(0);
   });
 });
+
+describe('animated hit-test and bounds (E7-T04a)', () => {
+  const s = stage(1080);
+  const at = (x: number, y: number) => ({ x: s.width / 2 + x, y: s.height / 2 + y });
+  const key = (id: string, time: number, value: number) => ({ id, time, value, segmentToNext: 'linear' as const, tangentMode: 'auto' as const });
+  const moving = { ...graphic('g', 0, 0), duration: 120_000, animations: { 'transform.x': { keys: [key('a', 0, 0), key('b', 120_000, 400)] } } } as EditorElement;
+  it('the box sits where the playhead draws it', () => {
+    const b = elementBounds(moving, s, sources, 60_000);
+    expect(b.cx).toBeCloseTo(s.width / 2 + 200 * (s.height / 1080), 3);
+    expect(elementBounds(moving, s, sources).cx).toBeCloseTo(s.width / 2, 3);
+  });
+  it('hit-tests the animated position', () => {
+    const p = project([], [[moving]]);
+    expect(hitTest(p, 0, at(0, 0), s, sources)).toBe('g');
+    expect(hitTest(p, 120_000 - 1, at(0, 0), s, sources)).toBeNull();
+    expect(hitTest(p, 120_000 - 1, at(400, 0), s, sources)).toBe('g');
+  });
+});

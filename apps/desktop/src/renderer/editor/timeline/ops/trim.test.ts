@@ -54,3 +54,33 @@ describe('trimCommand', () => {
     expect(trimCommand({ ids: ['zz'], side: 'right', deltaTime: S }).apply(project(), ctx)).toBeNull();
   });
 });
+
+describe('trimCommand keeps keyframes (E7-T04a, A-E7-9)', () => {
+  const k = (id: string, time: number, value: number) => ({ id, time, value, segmentToNext: 'linear' as const, tangentMode: 'auto' as const });
+  const keysOf = (p: EditorProject, id: string) => (p.tracks.main.elements.find((e) => e.id === id) as unknown as { animations?: { opacity: { keys: { time: number; value: number }[] } } }).animations?.opacity.keys.map((x) => [x.time, x.value]);
+  it('a left trim shifts keys earlier so they stay on their source frames', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[1]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 2 * S, 1)] } } });
+    const r = trimCommand({ ids: ['b'], side: 'left', deltaTime: S / 2 }).apply(p, ctx)!;
+    expect(keysOf(r.project, 'b')).toEqual([[0, 0.25], [1.5 * S, 1]]);
+    expect(() => EditorProjectSchema.parse(r.project)).not.toThrow();
+  });
+  it('extending the left edge shifts keys later', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[1]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 2 * S, 1)] } } });
+    const r = trimCommand({ ids: ['b'], side: 'left', deltaTime: -S / 2 }).apply(p, ctx)!;
+    expect(keysOf(r.project, 'b')).toEqual([[S / 2, 0], [2.5 * S, 1]]);
+  });
+  it('a right trim clamps keys to the new duration', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[1]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 2 * S, 1)] } } });
+    const r = trimCommand({ ids: ['b'], side: 'right', deltaTime: -S }).apply(p, ctx)!;
+    expect(keysOf(r.project, 'b')).toEqual([[0, 0], [S, 0.5]]);
+  });
+  it('a right extension keeps the keys', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[1]!, { animations: { opacity: { keys: [k('a', 0, 0), k('b', 2 * S, 1)] } } });
+    const r = trimCommand({ ids: ['b'], side: 'right', deltaTime: S / 2 }).apply(p, ctx)!;
+    expect(keysOf(r.project, 'b')).toEqual([[0, 0], [2 * S, 1]]);
+  });
+});

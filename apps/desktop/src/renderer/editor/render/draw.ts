@@ -120,6 +120,7 @@ export async function drawFrame(
   try {
     for (const node of nodes) {
       const localTime = node.resolved?.localTime ?? 0;
+      node.resolveAnimation(Math.max(0, time - node.params.startTime)); // keys are ticks from the element start (A-E7-9)
       if (node instanceof BackgroundNode) {
         const p = node.params;
         if (p.kind === 'color') loaded.push(null);
@@ -165,11 +166,11 @@ export async function drawFrame(
         return;
       }
       const box = boxFor(src)!;
-      const m = nodeMatrix(node.params.transform, stage);
+      const m = nodeMatrix(node.animated?.transform ?? node.params.transform, stage);
       target.save();
       try {
         target.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-        target.globalAlpha = node.params.opacity;
+        target.globalAlpha = node.animated?.opacity ?? node.params.opacity;
         if (src.kind === 'frame') src.frame.draw(target, -box.width / 2, -box.height / 2, box.width, box.height);
         else if (src.kind === 'canvas') target.drawImage(src.canvas, -box.width / 2, -box.height / 2, box.width, box.height);
         else target.drawImage(src.bitmap as unknown as CanvasImageSource, -box.width / 2, -box.height / 2, box.width, box.height);
@@ -186,7 +187,7 @@ export async function drawFrame(
       const def = masksRegistry.get(mask.type);
       const params = mask.params as never;
       if (def.isActive?.(params) === false) return false;
-      const m = nodeMatrix(node.params.transform, stage);
+      const m = nodeMatrix(node.animated?.transform ?? node.params.transform, stage);
       const inBox = (target: CanvasRenderingContext2D, fn: () => void): void => {
         target.save();
         try {
@@ -277,7 +278,7 @@ export async function drawFrame(
         continue;
       }
       if (src === null) continue;
-      const filter = canvasFilter(node.params.effects, stage.height);
+      const filter = canvasFilter(node.animated?.effects ?? node.params.effects, stage.height);
       if (drawMasked(node, src, filter)) {
         // drawn through the mask
       } else if (filter === 'none') drawNode(ctx, node, src);
