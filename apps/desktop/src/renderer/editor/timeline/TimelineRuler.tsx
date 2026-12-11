@@ -79,6 +79,7 @@ export function TimelineRuler({ zoom, fps, duration, markers, userMarkers, onSee
           size="sm"
           className={styles.marker}
           data-testid="timeline-marker"
+          data-marker-id={m.id}
           aria-label={`${m.label}, ${formatTimecode(m.time, fps)}`}
           style={{ left: timeToX(m.time, zoom) }}
           onPointerDown={(e) => e.stopPropagation()}

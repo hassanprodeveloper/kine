@@ -91,7 +91,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 |---|---|---|---|
 | 21 | No `cursor: pointer` on rows, buttons, tabs | Adopt (OPEN F1): kit default cursor, arrow on buttons, tabs and rows; `pointer` only on real links (DL-126) | review |
 | 22 | Labels, headings and button text not selectable | Adopt: DUX16 | spec DUX16 |
-| 23 | No WebKit context menu | Adopt: Electron shows none by default; any context menu is a handoff `k-menu` (16, project row actions) | review |
+| 23 | No WebKit context menu | Adopt: Electron shows none by default; any context menu is a handoff `k-menu` (16, project row actions); the editor timeline's four menus (clip, track, marker, empty lane) are kit `Menu`s in a `Popover`, and `contextmenu` is always prevented there (13, E3-T05) | review |
 | 24 | No link previews on force touch | —: no link previews in Electron; external links open through `shell.openExternal` (12) | — |
 | 25 | No spell-check underlines on chrome | Adapt: DUX14 | review |
 | 26 | IME composition works | Adopt: DUX13 | review |

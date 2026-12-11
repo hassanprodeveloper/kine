@@ -1,10 +1,10 @@
 // Timeline panel (E1-T03, DL-134 (2), (4)): the assembled film, read-only. Ruler with timecodes and scene flags, the main track with
 // clip blocks, the playhead, zoom (slider, Fit, keys) and horizontal scroll. Editing is E3. Logic ported in this folder; parts are kit and tokens.
 import { ArrowLeftToLine, Magnet, Maximize2, Plus, Scissors, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react';
 import { useStore } from 'zustand';
 import { kineStore } from '../../store';
-import { IconButton, MenuItem, Menu, MenuTrigger, Slider, Text, ToggleButton } from '../../ui/kit';
+import { IconButton, Keyboard, MenuItem, Menu, MenuTrigger, Slider, Text, ToggleButton, Tooltip, TooltipTrigger } from '../../ui/kit';
 import { ICON } from '../../ui/icon';
 import { useEditor, useEditorStore } from '../store/context';
 import { allElements, clipCount, projectDuration, sceneOf } from '../store/selectors';
@@ -12,7 +12,8 @@ import styles from './Timeline.module.css';
 import { Placeholder } from './Placeholder';
 import { ElementInteraction, type DragPreview } from './element-interaction';
 import { ResizeInteraction, type ResizePreview } from './resize-interaction';
-import { nudgeCommand } from './ops/move';
+import { EditorContextMenu, type ContextMenuState } from '../shortcuts/EditorContextMenu';
+import { capsText, isMenuKey, type EditorAction } from '../shortcuts/keymap';
 import { displayTracks } from './placement/resolve';
 import { ticksPerFrame } from '@kine/schema';
 import { SnapLine } from './SnapLine';
@@ -167,34 +168,59 @@ export default function TimelinePanel() {
     store.getState().deleteSelected();
     scrollRef.current?.focus();
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      if (selectedIds.length === 0) return;
-      e.preventDefault();
-      store.getState().execute(nudgeCommand({ ids: selectedIds, frames: (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1) }));
-      return;
+  // The key dispatcher (`shortcuts/useEditorKeys.ts`) owns every key; the panel lends it its zoom and focus (E3-T05).
+  const bridge = useRef({ zoomIn: () => {}, zoomOut: () => {}, zoomFit: () => {} });
+  bridge.current = { zoomIn: () => applyZoom(zoomIn(zoom, fit)), zoomOut: () => applyZoom(zoomOut(zoom, fit)), zoomFit: () => applyZoom(fit) };
+  useEffect(() => {
+    store.getState().setTimelineBridge({
+      zoomIn: () => bridge.current.zoomIn(),
+      zoomOut: () => bridge.current.zoomOut(),
+      zoomFit: () => bridge.current.zoomFit(),
+      refocus: () => {
+        const el = scrollRef.current;
+        if (el !== null && el.contains(document.activeElement)) el.focus();
+      }
+    });
+    return () => store.getState().setTimelineBridge(null);
+  }, [store]);
+
+  // Context menus (A-E3-15): right-click, Shift+F10 or the ContextMenu key. The WebKit menu never shows in the timeline.
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const menuAt = (from: Element, x: number, y: number): ContextMenuState => {
+    const group = scrollRef.current as HTMLElement;
+    const marker = from.closest<HTMLElement>('[data-marker-id]');
+    const head = from.closest<HTMLElement>('[data-track-id]');
+    const clip = from.closest<HTMLElement>('[data-start]');
+    if (marker !== null) return { x, y, restore: marker, target: { kind: 'marker', markerId: marker.dataset['markerId'] as string } };
+    if (head !== null) return { x, y, restore: head.querySelector<HTMLElement>('button') ?? group, target: { kind: 'track', trackId: head.dataset['trackId'] as string } };
+    if (clip !== null) {
+      const id = clip.dataset['clipId'];
+      if (id !== undefined && !store.getState().selectedIds.includes(id)) store.getState().select(id);
+      return { x, y, restore: clip, target: { kind: 'clip' } };
     }
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
-      e.preventDefault();
-      store.getState().selectAll();
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const st = store.getState();
-    const k = e.key.toLowerCase();
-    if (k === 'n') st.setSnapping(!st.snapping);
-    else if (k === 's') st.split('both');
-    else if (k === 'q') st.split('right');
-    else if (k === 'w') st.split('left');
-    else if (k === 'r') st.setRipple(!st.ripple);
-    else if (k === 'm') st.toggleMarkerAtPlayhead();
-    else if (e.key === 'Backspace' || e.key === 'Delete') deleteAndRefocus();
-    else if (e.key === '=' || e.key === '+') applyZoom(zoomIn(zoom, fit));
-    else if (e.key === '-') applyZoom(zoomOut(zoom, fit));
-    else if (e.key === '0') applyZoom(fit);
-    else return;
-    e.preventDefault();
+    return { x, y, restore: group, target: { kind: 'lane' } };
   };
+  const onContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const group = scrollRef.current;
+    if (group === null || !(e.target instanceof Element) || !group.contains(e.target)) return;
+    setMenu(menuAt(e.target, e.clientX, e.clientY));
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!isMenuKey(e.nativeEvent) || !(e.target instanceof Element)) return;
+    e.preventDefault();
+    const r = e.target.getBoundingClientRect();
+    setMenu(menuAt(e.target, r.left, e.target === e.currentTarget ? r.top + 24 : r.bottom));
+  };
+  /** A header button with its key in the tooltip (E3-T05 (4)). */
+  const tip = (label: string, action: EditorAction, button: ReactElement) => (
+    <TooltipTrigger>
+      {button}
+      <Tooltip>
+        {label} <Keyboard>{capsText(action)}</Keyboard>
+      </Tooltip>
+    </TooltipTrigger>
+  );
 
   const canDelete = selectedIds.some((id) => allElements(project).some((el) => el.id === id && el.type !== 'placeholder'));
   const tracks = displayTracks(project).map((d) => d.track);
@@ -209,7 +235,7 @@ export default function TimelinePanel() {
   if (n === 0) return <Text className={styles.empty}>The timeline fills with the film&apos;s clips</Text>;
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} onContextMenu={onContextMenu}>
       <div className={styles.header}>
         <Slider
           className={`react-aria-Slider ${styles.zoom}`}
@@ -221,7 +247,7 @@ export default function TimelinePanel() {
           onChange={(v) => applyZoom(sliderToZoom(v, fit))}
           formatOptions={{ style: 'percent', maximumFractionDigits: 0 }}
         />
-        <IconButton icon={Maximize2} aria-label="Fit" onPress={() => applyZoom(fit)} />
+        {tip('Fit', 'zoom-fit', <IconButton icon={Maximize2} aria-label="Fit" onPress={() => applyZoom(fit)} />)}
         <MenuTrigger>
           <IconButton icon={Plus} aria-label="Add track" />
           <Menu onAction={(key) => store.getState().addTrack(key === 'audio' ? 'audio' : 'overlay')}>
@@ -229,14 +255,18 @@ export default function TimelinePanel() {
             <MenuItem id="audio">Audio track</MenuItem>
           </Menu>
         </MenuTrigger>
-        <ToggleButton aria-label="Snapping" variant="quiet" data-icon-only="" isSelected={snapping} onChange={(on) => store.getState().setSnapping(on)}>
-          <Magnet size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
-        </ToggleButton>
-        <IconButton icon={Scissors} aria-label="Split at playhead" onPress={() => store.getState().split('both')} />
-        <IconButton icon={Trash2} aria-label="Delete" isDisabled={!canDelete} onPress={deleteAndRefocus} />
-        <ToggleButton aria-label="Ripple" variant="quiet" data-icon-only="" isSelected={ripple} onChange={(on) => store.getState().setRipple(on)}>
-          <ArrowLeftToLine size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
-        </ToggleButton>
+        {tip('Snapping', 'toggle-snapping', (
+          <ToggleButton aria-label="Snapping" variant="quiet" data-icon-only="" isSelected={snapping} onChange={(on) => store.getState().setSnapping(on)}>
+            <Magnet size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
+          </ToggleButton>
+        ))}
+        {tip('Split at playhead', 'split', <IconButton icon={Scissors} aria-label="Split at playhead" onPress={() => store.getState().split('both')} />)}
+        {tip('Delete', 'delete-selected', <IconButton icon={Trash2} aria-label="Delete" isDisabled={!canDelete} onPress={deleteAndRefocus} />)}
+        {tip('Ripple', 'toggle-ripple', (
+          <ToggleButton aria-label="Ripple" variant="quiet" data-icon-only="" isSelected={ripple} onChange={(on) => store.getState().setRipple(on)}>
+            <ArrowLeftToLine size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
+          </ToggleButton>
+        ))}
         <Text className={styles.count}>{`${n} ${n === 1 ? 'clip' : 'clips'}`}</Text>
       </div>
       <div
@@ -288,6 +318,7 @@ export default function TimelinePanel() {
           <TimelinePlayhead time={currentTime} zoom={zoom} offset={LABELS_COLUMN_WIDTH_PX} />
         </div>
       </div>
+      {menu === null ? null : <EditorContextMenu menu={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }

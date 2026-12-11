@@ -13,6 +13,15 @@ import { trimCommand } from '../timeline/ops/trim';
 import type { ResizeSide } from '../timeline/group-resize/types';
 import { allElements, elementById, projectDuration } from './selectors';
 
+/** What the timeline panel lends the key dispatcher: its zoom (a panel state) and its focus (E3-T05). Not reactive state. */
+export interface TimelineBridge {
+  zoomIn(): void;
+  zoomOut(): void;
+  zoomFit(): void;
+  /** Moves focus to the track area when it sat inside it (a deleted clip held it). */
+  refocus(): void;
+}
+
 export interface EditorState {
   status: 'loading' | 'ready' | 'error';
   error: string | null;
@@ -28,6 +37,9 @@ export interface EditorState {
   snapping: boolean;
   /** Ripple mode: edits close or open gaps (E3-T03b); session only. */
   ripple: boolean;
+  /** Set by the timeline panel while mounted (E3-T05). */
+  timeline: TimelineBridge | null;
+  setTimelineBridge(bridge: TimelineBridge | null): void;
   /** Ticks. */
   currentTime: number;
   playing: boolean;
@@ -172,6 +184,8 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     selectedIds: [],
     snapping: true,
     ripple: false,
+    timeline: null,
+    setTimelineBridge: (timeline) => set({ timeline }),
     currentTime: 0,
     playing: false,
     offers: [],

@@ -45,6 +45,7 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `commands/timeline/track/{add-track,remove-track,toggle-track-mute,toggle-track-visibility}.ts`, `timeline/track-capabilities.ts` | `.../timeline/ops/tracks.ts` | E3-T04 | pure `Command`s; overlay on top, audio at the end; main cannot be removed; removing a track records exclusions for linked clips |
 | `commands/scene/{toggle-bookmark,remove-bookmark}.ts`, `timeline/bookmarks/utils.ts` | `.../timeline/ops/markers.ts` | E3-T04 | pure `Command`s; user markers have `sceneId: null`, `marker-<n>` ids; scene markers are refused |
 | `services/renderer/scene-builder.ts` | `.../preview/scene-builder.ts`, `.../playback/resolve.ts` | E3-T04 | main and overlay tracks, bottom to top; hidden tracks and elements skipped |
+| `actions/definitions.ts` (`ACTIONS`, `ACTION_DEFAULT_SHORTCUTS`), `actions/keybinding.ts` | `.../shortcuts/keymap.ts` | E3-T05 | reduced to the E3 actions; one table of labels and default keys, exact modifiers, ⌘ on macOS and Ctrl elsewhere; Kine adds M, R, ⌥←/→ and Esc |
 
 ## Paths per slice
 

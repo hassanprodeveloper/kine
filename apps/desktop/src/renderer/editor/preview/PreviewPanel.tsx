@@ -1,4 +1,4 @@
-// The Preview panel (DL-134 (2)): the stage on a canvas, a transport toolbar and a timecode. The slot filled by E1-T04.
+// The Preview panel (DL-134 (2)): the stage on a canvas, a transport toolbar and a timecode. The slot filled by E1-T04. Transport keys: `shortcuts/useEditorKeys.ts` (E3-T05).
 import { formatTimecode, ticksPerFrame } from '@kine/schema';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties } from 'react';
@@ -13,14 +13,6 @@ import { clipCount, projectDuration } from '../store/selectors';
 import styles from './PreviewPanel.module.css';
 
 const WIDTH = 1280;
-const TEXT_FIELDS = ['textarea', '[contenteditable="true"]', '[role="textbox"]', '[role="slider"]', '[role="toolbar"]', '[role=dialog]', '[role="combobox"]'].join(', ');
-
-/** Keys act when focus is in the editor region (or nowhere) and not in a text field, slider or toolbar. */
-export function keyApplies(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return true;
-  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target.closest(TEXT_FIELDS) !== null) return false;
-  return target === document.body || target.closest('[data-testid="editor-screen"]') !== null;
-}
 
 export default function PreviewPanel() {
   const state = useEditor((s) => s);
@@ -52,22 +44,6 @@ export default function PreviewPanel() {
   const duration = projectDuration(project);
   const empty = clipCount(project) === 0;
   const step = ticksPerFrame(fps);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (empty || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !keyApplies(e.target)) return;
-      const s = latest.current;
-      if (e.key === ' ') s.setPlaying(!s.playing);
-      else if (e.key === 'ArrowLeft') s.seek(s.currentTime - ticksPerFrame(s.fps));
-      else if (e.key === 'ArrowRight') s.seek(s.currentTime + ticksPerFrame(s.fps));
-      else if (e.key === 'Home') s.seek(0);
-      else if (e.key === 'End') s.seek(projectDuration(s.project));
-      else return;
-      e.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [empty]);
 
   const hit = clipAt(project, currentTime);
   const drawnAsset = hit !== null && 'assetId' in hit.element ? hit.element.assetId : '';

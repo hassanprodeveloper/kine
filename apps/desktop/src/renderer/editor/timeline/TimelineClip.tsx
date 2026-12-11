@@ -84,6 +84,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       tabIndex={0}
       aria-pressed={selected}
       aria-label={scene === null ? element.name : `${element.name}, ${scene}`}
+      data-clip-id={element.id}
       data-start={element.startTime}
       data-duration={element.duration}
       data-dragging={drag === null ? undefined : ''}

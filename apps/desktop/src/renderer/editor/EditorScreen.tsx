@@ -8,7 +8,8 @@ import { useKine } from '../store';
 import { ExportDialog } from '../export/ExportDialog';
 import { Delayed } from '../app/useDelayedFlag';
 import { Redo2, Undo2 } from 'lucide-react';
-import { actionForKey, isTypingTarget, shortcutCaps } from '../canvas/live/keys';
+import { capsText } from './shortcuts/keymap';
+import { useEditorKeys } from './shortcuts/useEditorKeys';
 import { Button, Heading, IconButton, Keyboard, Text, Toolbar, Tooltip, TooltipTrigger } from '../ui/kit';
 import styles from './EditorScreen.module.css';
 import MediaPanel from './panels/MediaPanel';
@@ -28,9 +29,7 @@ export interface EditorScreenViewProps {
   state: EditorScreenState;
   toolbarStart?: ReactNode;
   onRetry(): void;
-  /** Escape with focus in the editor clears the selection (E1-T05). */
-  onEscape?(): void;
-  /** Undo and Redo in the toolbar and on ⌘/Ctrl+Z (E3-T01b); absent in the loading frame. */
+  /** Undo and Redo in the toolbar (E3-T01b); their keys are in `useEditorKeys` (E3-T05). Absent in the loading frame. */
   history?: { canUndo: boolean; canRedo: boolean; onUndo(): void; onRedo(): void };
   /** Set when a user edit could not be saved; shows "Changes not saved" with Retry above the timeline. */
   saveError?: string | null;
@@ -64,7 +63,7 @@ function HistoryButton({ label, action, icon, disabled, onPress }: { label: stri
     <TooltipTrigger>
       <IconButton icon={icon} aria-label={label} isDisabled={disabled} onPress={onPress} />
       <Tooltip>
-        {label} <Keyboard>{shortcutCaps(action).join('')}</Keyboard>
+        {label} <Keyboard>{capsText(action)}</Keyboard>
       </Tooltip>
     </TooltipTrigger>
   );
@@ -79,19 +78,10 @@ function Panel({ label, className, children }: { label: string; className: strin
   );
 }
 
-export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, history, saveError, onRetrySave, projectId }: EditorScreenViewProps) {
+export function EditorScreenView({ state, toolbarStart, onRetry, history, saveError, onRetrySave, projectId }: EditorScreenViewProps) {
   const ready = state.kind === 'ready';
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (history === undefined || isTypingTarget(e.target)) return;
-    const action = actionForKey(e.nativeEvent);
-    const ctrlY = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyY';
-    const which = action === 'undo' || action === 'redo' ? action : ctrlY ? 'redo' : null;
-    if (which === null) return;
-    e.preventDefault();
-    if (which === 'undo' ? history.canUndo : history.canRedo) (which === 'undo' ? history.onUndo : history.onRedo)();
-  };
   return (
-    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root} onKeyDownCapture={(e) => e.key === 'Escape' && onEscape?.()} onKeyDown={onKeyDown}>
+    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root}>
       <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}
         {history === undefined ? null : (
           <>
@@ -135,6 +125,7 @@ export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, histo
 
 export default function EditorScreen({ projectId, toolbarStart }: { projectId: string; toolbarStart?: ReactNode }) {
   const store = useMemo(() => createEditorStore(getKine(), projectId), [projectId]);
+  useEditorKeys(store);
   useEffect(() => {
     void store.getState().load();
   }, [store]);
@@ -148,7 +139,7 @@ export default function EditorScreen({ projectId, toolbarStart }: { projectId: s
   const state: EditorScreenState = status === 'error' ? { kind: 'error', message: error ?? 'Could not load the editor' } : { kind: status };
   return (
     <EditorStoreProvider store={store}>
-      <EditorScreenView state={state} projectId={projectId} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)}
+      <EditorScreenView state={state} projectId={projectId} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()}
         history={{ canUndo, canRedo, onUndo: () => store.getState().undo(), onRedo: () => store.getState().redo() }}
         saveError={saveError}
         onRetrySave={() => store.getState().retrySave()}

@@ -18,7 +18,7 @@ export function TrackHeader({ track, removable, onMute, onHide, onRemove }: Trac
   const name = removable ? track.name : 'Main';
   const icon = (Icon: typeof EyeOff) => <Icon size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />;
   return (
-    <div className={styles.head}>
+    <div className={styles.head} data-track-id={track.id}>
       <Text className={styles.trackName}>{name}</Text>
       <div className={styles.headControls}>
         <ToggleButton aria-label={`Mute ${name}`} variant="quiet" data-icon-only="" data-size="sm" isSelected={track.muted} onChange={onMute}>
