@@ -62,11 +62,12 @@ export function buildRenderScene(project: EditorProject): RootNode {
         trackId: track.id,
       };
       const withFx = { ...base, effects: e.effects ?? [] };
-      if (e.type === 'video') root.add(new VideoNode({ ...withFx, assetId: e.assetId }));
-      else if (e.type === 'image') root.add(new ImageNode({ ...withFx, assetId: e.assetId }));
+      const withMasks = e.type === 'video' || e.type === 'image' || e.type === 'graphic' ? { ...withFx, masks: e.masks ?? [] } : withFx;
+      if (e.type === 'video') root.add(new VideoNode({ ...withMasks, assetId: e.assetId }));
+      else if (e.type === 'image') root.add(new ImageNode({ ...withMasks, assetId: e.assetId }));
       else if (e.type === 'text') root.add(new TextNode({ ...withFx, content: e.content, style: e.style ?? defaultTextStyle() }));
       else if (e.type === 'sticker') root.add(new StickerNode({ ...withFx, stickerId: e.stickerId }));
-      else root.add(new GraphicNode({ ...withFx, definitionId: e.definitionId, params: e.params }));
+      else root.add(new GraphicNode({ ...withMasks, definitionId: e.definitionId, params: e.params }));
     }
   }
   return root;

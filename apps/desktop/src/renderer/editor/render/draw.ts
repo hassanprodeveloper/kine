@@ -1,4 +1,5 @@
 // The 2D compositor: draws every node active at a time, bottom to top, with transform and opacity (A-E6-3). Preview and export both call it. Ported in shape from opencut-classic (pinned cf5e79e9) services/renderer/canvas-renderer.ts and text-node.ts renderTextToContext (save, transform, alpha, draw, restore).
+// Masks (E7-T03a, A-E7-5, A-E7-7, A-E7-8) follow opencut-classic compositor/frame-descriptor.ts buildMaskArtifacts on the canvas path: the first mask only, feather by blur, stroke layer on top.
 // Effects, effect layers and the background (E7-T02b, A-E7-5, A-E7-6) follow opencut-classic compositor/frame-descriptor.ts and scene-builder.ts on the canvas path.
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import type { DecodedFrame } from '../playback/decoder';
@@ -14,6 +15,9 @@ import { TextNode, renderTextToContext } from './nodes/text-node';
 import { VideoNode } from './nodes/video-node';
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from './graphics';
 import { resolveFrame } from './resolve';
+import { featherFilter } from '../masks/feather';
+import { placeInBox } from '../masks/geometry';
+import { masksRegistry } from '../masks';
 
 export interface ImageBitmapLike {
   width: number;
@@ -142,13 +146,11 @@ export async function drawFrame(
     ctx.clearRect(0, 0, stage.width, stage.height);
     const drawn: string[] = [];
 
-    const drawNode = (target: CanvasRenderingContext2D, node: (typeof nodes)[number], src: Source): void => {
-      if (src.kind === 'text') {
-        renderTextToContext(src.node, target, stage);
-        return;
-      }
-      const box =
-        src.kind === 'canvas'
+    /** The element's box in stage pixels before its transform; null for text, which sizes itself. */
+    const boxFor = (src: Source): { width: number; height: number } | null =>
+      src.kind === 'text'
+        ? null
+        : src.kind === 'canvas'
           ? { width: src.size * stageScale(stage.height), height: src.size * stageScale(stage.height) }
           : containRect(
               src.kind === 'frame' ? src.frame.width : src.bitmap.width,
@@ -156,6 +158,13 @@ export async function drawFrame(
               stage.width,
               stage.height,
             );
+
+    const drawNode = (target: CanvasRenderingContext2D, node: (typeof nodes)[number], src: Source): void => {
+      if (src.kind === 'text') {
+        renderTextToContext(src.node, target, stage);
+        return;
+      }
+      const box = boxFor(src)!;
       const m = nodeMatrix(node.params.transform, stage);
       target.save();
       try {
@@ -167,6 +176,56 @@ export async function drawFrame(
       } finally {
         target.restore();
       }
+    };
+
+    /** Element (with effects) into layers, clipped by `masks[0]` (destination-in, or destination-out when inverted), drawn onto ctx, then the stroke on top. Resolves false when the mask is inactive. */
+    const drawMasked = (node: (typeof nodes)[number], src: Source, filter: string): boolean => {
+      const mask = node.params.masks?.[0];
+      const box = boxFor(src);
+      if (mask === undefined || box === null) return false;
+      const def = masksRegistry.get(mask.type);
+      const params = mask.params as never;
+      if (def.isActive?.(params) === false) return false;
+      const m = nodeMatrix(node.params.transform, stage);
+      const inBox = (target: CanvasRenderingContext2D, fn: () => void): void => {
+        target.save();
+        try {
+          placeInBox(target, m, box);
+          fn();
+        } finally {
+          target.restore();
+        }
+      };
+      drawNode(takeLayer(), node, src);
+      let result = layers[0]!;
+      if (filter !== 'none') {
+        const fx = takeLayer();
+        drawFiltered(fx, result, filter);
+        result = layers[1]!;
+      }
+      const rc = layerContext(result);
+      const mc = takeLayer();
+      const maskLayer = layers[layers.length - 1]!;
+      inBox(mc, () => def.drawMask(mc, params, box, stage));
+      // A split mask feathers analytically (a gradient), so it takes no blur.
+      const blur = mask.type === 'split' ? 'none' : featherFilter(mask.params.feather, stage.height);
+      rc.save();
+      try {
+        rc.setTransform(1, 0, 0, 1, 0, 0);
+        rc.globalAlpha = 1;
+        rc.globalCompositeOperation = mask.params.inverted ? 'destination-out' : 'destination-in';
+        if (blur !== 'none') rc.filter = blur;
+        rc.drawImage(maskLayer as unknown as CanvasImageSource, 0, 0);
+      } finally {
+        rc.restore();
+      }
+      drawFiltered(ctx, result, 'none');
+      if (mask.params.strokeWidth > 0) {
+        const sc = takeLayer();
+        inBox(sc, () => def.drawStroke(sc, params, box, stage));
+        drawFiltered(ctx, layers[layers.length - 1]!, 'none');
+      }
+      return true;
     };
 
     const drawBackground = (node: BackgroundNode, src: Source | null): void => {
@@ -219,7 +278,9 @@ export async function drawFrame(
       }
       if (src === null) continue;
       const filter = canvasFilter(node.params.effects, stage.height);
-      if (filter === 'none') drawNode(ctx, node, src);
+      if (drawMasked(node, src, filter)) {
+        // drawn through the mask
+      } else if (filter === 'none') drawNode(ctx, node, src);
       else {
         const lc = takeLayer();
         drawNode(lc, node, src);
