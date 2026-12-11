@@ -71,3 +71,16 @@ test('an empty timeline disables Export', async ({ page }) => {
   await button.click({ force: true });
   await expect(page.getByRole('dialog', { name: 'Export film' })).toHaveCount(0);
 });
+
+test('hiding the only populated track disables Export; showing it enables it again (A-E4-1)', async ({ page }) => {
+  const region = await open(page, 'editor-film');
+  const timeline = region.getByRole('region', { name: 'Timeline' });
+  const exportButton = region.getByRole('toolbar', { name: 'Editor' }).getByRole('button', { name: 'Export' });
+  await expect(exportButton).toBeEnabled();
+  await timeline.getByRole('button', { name: 'Hide Main' }).click();
+  await expect(exportButton).toBeDisabled();
+  await exportButton.focus();
+  await expect(page.getByRole('tooltip', { name: 'Nothing to export yet' })).toBeVisible();
+  await timeline.getByRole('button', { name: 'Hide Main' }).click();
+  await expect(exportButton).toBeEnabled();
+});

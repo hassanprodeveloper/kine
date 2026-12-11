@@ -608,6 +608,8 @@ function editorRenderSeed(base: LiveSeed): LiveSeed {
   if (project === undefined) throw new Error('live seed: editor-export-render needs the assembled project');
   project.tracks.main.muted = true;
   for (const e of project.tracks.main.elements) e.hidden = true;
+  // One graphic (no media to decode) keeps the timeline drawable, so the toolbar Export stays enabled (A-E4-1, E4-F01).
+  project.tracks.overlay = [{ id: 'overlay-1', name: 'Overlay 1', muted: false, hidden: false, elements: [{ id: 'ov-graphic', name: 'Rectangle', type: 'graphic', definitionId: 'rectangle', params: { fill: hexColor(0xff0000) }, transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 }, startTime: 0, duration: 2 * TICKS_PER_SECOND, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' }] }];
   return { ...base, editorAssembled: project, editorExportPath: 'render' };
 }
 

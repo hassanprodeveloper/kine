@@ -22,6 +22,35 @@ function provide(n: number, children: ReactNode) {
   return <EditorStoreProvider store={store}>{children}</EditorStoreProvider>;
 }
 
+function exportButton(project: EditorProject) {
+  const client = { query: vi.fn(async () => ({ project, rev: 1, fps: 24 as const })), command: vi.fn() } as never;
+  const store = createEditorStore(client, 'p1');
+  store.setState({ status: 'ready', project, rev: 1 });
+  render(<EditorStoreProvider store={store}><EditorScreenView state={{ kind: 'ready' }} onRetry={() => undefined} projectId="p1" /></EditorStoreProvider>);
+  return screen.getByRole('button', { name: 'Export' });
+}
+
+describe('toolbar Export follows the drawable rule (A-E4-1, E4-F01)', () => {
+  it('is disabled when every clip is hidden', () => {
+    const p = withClips(2);
+    for (const e of p.tracks.main.elements) e.hidden = true;
+    expect(exportButton(p).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('is disabled when the only populated track is hidden', () => {
+    const p = withClips(2);
+    p.tracks.main.hidden = true;
+    expect(exportButton(p).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('is disabled for a placeholder-only timeline', () => {
+    const p = withClips(1);
+    p.tracks.main.elements = [{ type: 'placeholder', id: 'ph', name: 'ph', startTime: 0, duration: 10000, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto' } as never];
+    expect(exportButton(p).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('is enabled with one visible clip', () => {
+    expect(exportButton(withClips(1)).getAttribute('aria-disabled')).toBeNull();
+  });
+});
+
 describe('EditorScreenView (DL-134)', () => {
   it('holds Media, Preview, Properties and Timeline in a region named Video editor', () => {
     render(provide(0, <EditorScreenView state={{ kind: 'ready' }} onRetry={() => undefined} toolbarStart={<span>switch</span>} />));

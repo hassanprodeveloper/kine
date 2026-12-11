@@ -16,7 +16,6 @@ import MediaPanel from './panels/MediaPanel';
 import PropertiesPanel from './panels/PropertiesPanel';
 import PreviewPanel from './preview/PreviewPanel';
 import { EditorStoreProvider, useEditorStore } from './store/context';
-import { allElements } from './store/selectors';
 import { createEditorStore } from './store/editor-store';
 import Offers from './sync/Offers';
 import RebuildDialog from './sync/RebuildDialog';
@@ -45,7 +44,9 @@ function ExportEntry({ projectId }: { projectId: string }) {
   const fps = useStore(store, (s) => s.fps);
   const lastExportDir = useKine((s) => s.app.settings?.lastExportDir ?? null);
   const [open, setOpen] = useState(false);
-  const empty = !allElements(project).some((e) => e.type !== 'placeholder');
+  // The drawable rule of the export plan (A-E4-1; `packages/core/src/editor/export-plan.ts`): visible track, visible element, not a placeholder.
+  const { main, overlay, audio } = project.tracks;
+  const empty = ![main, ...overlay, ...audio].some((t) => !t.hidden && t.elements.some((e) => !e.hidden && e.type !== 'placeholder'));
   return (
     <>
       <TooltipTrigger isDisabled={!empty}>
