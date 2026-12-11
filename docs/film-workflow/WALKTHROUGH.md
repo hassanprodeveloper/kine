@@ -197,6 +197,7 @@ Commands:
 - `editor.save`
 - `editor.assemble`
 - `editor.sync`
+- `editor.saveWaveform`
 - `idea.skip`
 - `node.update`
 - `node.place`
@@ -238,6 +239,7 @@ Queries:
 
 - `film.context`
 - `editor.get`
+- `editor.waveform`
 
 ## exports
 

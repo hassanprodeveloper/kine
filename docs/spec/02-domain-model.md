@@ -288,7 +288,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 |---|---|---|
 | id | TEXT PK | |
 | kind | TEXT | `image` \| `video` \| `audio` \| `text` |
-| role | TEXT | `sheet`, `keyframe`, `take`, `voice_ref`, `import`, `proxy`, `poster`, `frame_sample`, `export` |
+| role | TEXT | `sheet`, `keyframe`, `take`, `voice_ref`, `import`, `proxy`, `poster`, `frame_sample`, `waveform` (E5-T03a, migration 0026: a derived `text` asset holding the editor's waveform summary JSON), `export` |
 | rel_path | TEXT UNIQUE | relative to project root |
 | state | TEXT | `pending` \| `downloading` \| `ready` \| `failed` \| `lost` \| `deleted` |
 | origin | TEXT | `generated` \| `imported` \| `derived` |

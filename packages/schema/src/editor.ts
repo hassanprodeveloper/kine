@@ -210,3 +210,12 @@ export function emptyEditorProject(): EditorProject {
     excluded: [],
   };
 }
+
+/** E5-T03a (A-E5-5): the stored waveform summary of one source asset, 100 peaks per second, 0..255. */
+export const EditorWaveformSchema = z.strictObject({
+  version: z.literal(1),
+  bucketsPerSecond: z.literal(100),
+  durationMs: z.number().int().positive(),
+  peaks: z.array(z.number().int().min(0).max(255)).min(1).max(360_000),
+});
+export type EditorWaveform = z.infer<typeof EditorWaveformSchema>;

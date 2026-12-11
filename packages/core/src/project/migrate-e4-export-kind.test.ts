@@ -20,8 +20,9 @@ it('accepts editor, still refuses an unknown kind, keeps existing rows, FK check
   const old = join(dir, 'm24');
   mkdirSync(join(old, 'meta'), { recursive: true });
   const journal = JSON.parse(readFileSync(join(REAL_PROJECT_MIGRATIONS, 'meta', '_journal.json'), 'utf8')) as { entries: { tag: string }[] };
-  const cut = journal.entries.slice(0, -1);
-  expect(journal.entries.at(-1)?.tag).toMatch(/^0025_/);
+  const at = journal.entries.findIndex((e) => e.tag.startsWith('0025_'));
+  expect(at).toBeGreaterThan(0);
+  const cut = journal.entries.slice(0, at);
   for (const e of cut) copyFileSync(join(REAL_PROJECT_MIGRATIONS, `${e.tag}.sql`), join(old, `${e.tag}.sql`));
   writeFileSync(join(old, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: cut }));
   const root = join(dir, 'film');

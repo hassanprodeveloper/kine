@@ -1,15 +1,18 @@
 // editor.save and editor.get (E0-T04).
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EditorProjectSchema, emptyEditorProject } from '@kine/schema';
 import type { HandlerCtx } from '../define';
 import { discoverCommands } from '../registry';
 import { query as editorGet } from '../../queries/editor-get';
+import { query as editorWaveform } from '../../queries/editor-waveform';
 import { command as assemble, meta as assembleMeta } from './assemble';
 import { command as save, meta } from './save';
 import { command as sync, meta as syncMeta } from './sync';
+import { command as saveWaveform, meta as waveformMeta } from './save-waveform';
 
 const DIR = resolve(__dirname, '../../../../../migrations/project');
 const SQL = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(resolve(DIR, f), 'utf8').replaceAll('--> statement-breakpoint', '')).join('\n');
@@ -213,5 +216,65 @@ describe('editor.sync', () => {
     const res = await sync.handle(ctx(), { accept: [], rebuild: false, dryRun: false });
     expect(res.changed).toBe(false);
     expect((await clips()).map((e) => e.id)).toEqual(['clip-sh1']);
+  });
+});
+
+
+describe('editor.saveWaveform and editor.waveform (E5-T03a)', () => {
+  const summary = { version: 1 as const, bucketsPerSecond: 100 as const, durationMs: 2000, peaks: [0, 10, 255, 7] };
+  let root: string;
+  beforeEach(() => void (root = mkdtempSync(join(tmpdir(), 'kine-wf-'))));
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+  const wctx = (): HandlerCtx => {
+    const open = { root, readOnly: false, db: { sqlite: db }, tx: <T>(fn: (t: { sqlite: unknown }) => T) => fn({ sqlite: db }), events: { emit: () => undefined } };
+    return { client: { id: 'c', permissions: [] }, now: 10, projectId: 'p', engine: { get: () => ({ current: () => open }) } } as unknown as HandlerCtx;
+  };
+  const addAsset = (id: string, kind: string, state = 'ready') =>
+    db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES (?,?,'import',?,?,'imported',1)").run(id, kind, `assets/${id}`, state);
+  const rows = () => db.prepare("SELECT * FROM asset WHERE role = 'waveform'").all() as Record<string, unknown>[];
+
+  it('is discovered with metadata', () => {
+    expect(discoverCommands().get('editor.saveWaveform')).toBeDefined();
+    expect(waveformMeta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+
+  it('save then query returns the same peaks; the row is a ready derived child', async () => {
+    addAsset('a1', 'audio');
+    expect(await saveWaveform.handle(wctx(), { assetId: 'a1', summary })).toEqual({ saved: true });
+    expect(await editorWaveform.handle(wctx(), { assetId: 'a1' })).toEqual({ summary });
+    const [row] = rows();
+    expect(row).toMatchObject({ kind: 'text', role: 'waveform', origin: 'derived', parent_asset_id: 'a1', rel_path: 'proxies/waveforms/a1.json', state: 'ready', mime: 'application/json' });
+    expect(row?.size_bytes).toBeGreaterThan(0);
+    expect(String(row?.sha256)).toMatch(/^[0-9a-f]{64}$/);
+    expect(existsSync(join(root, 'proxies/waveforms/a1.json'))).toBe(true);
+  });
+
+  it('accepts a video source; a second save answers saved:false and keeps one row', async () => {
+    addAsset('v1', 'video');
+    expect(await saveWaveform.handle(wctx(), { assetId: 'v1', summary })).toEqual({ saved: true });
+    expect(await saveWaveform.handle(wctx(), { assetId: 'v1', summary: { ...summary, peaks: [1] } })).toEqual({ saved: false });
+    expect(rows()).toHaveLength(1);
+    expect((await editorWaveform.handle(wctx(), { assetId: 'v1' })).summary?.peaks).toEqual(summary.peaks);
+  });
+
+  it.each([['image', 'ready'], ['audio', 'pending'], ['video', 'lost']])('refuses a %s source in state %s', async (kind, state) => {
+    addAsset('x1', kind, state);
+    expect(() => saveWaveform.handle(wctx(), { assetId: 'x1', summary })).toThrow(/^asset_not_ready:/);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('refuses an unknown source', async () => {
+    expect(() => saveWaveform.handle(wctx(), { assetId: 'nope', summary })).toThrow(/^asset_not_ready:/);
+  });
+
+  it('reads null when nothing is stored, or the file is deleted or invalid', async () => {
+    addAsset('a2', 'audio');
+    expect(await editorWaveform.handle(wctx(), { assetId: 'a2' })).toEqual({ summary: null });
+    await saveWaveform.handle(wctx(), { assetId: 'a2', summary });
+    rmSync(join(root, 'proxies/waveforms/a2.json'));
+    expect(await editorWaveform.handle(wctx(), { assetId: 'a2' })).toEqual({ summary: null });
+    mkdirSync(join(root, 'proxies/waveforms'), { recursive: true });
+    writeFileSync(join(root, 'proxies/waveforms/a2.json'), '{"version":2}');
+    expect(await editorWaveform.handle(wctx(), { assetId: 'a2' })).toEqual({ summary: null });
   });
 });

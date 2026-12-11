@@ -61,6 +61,7 @@ export const ASSET_ROLES = [
   "proxy",
   "poster",
   "frame_sample",
+  "waveform",
   "export",
 ] as const;
 export const ASSET_ORIGINS = ["generated", "imported", "derived"] as const;

@@ -67,6 +67,7 @@
 | Take | `…/SH{NN}/takes/T{NN}_{draft\|final\|std}_{res}_{model-short}.{ext}` | `T02_draft_480p_seedance-2-5.mp4` |
 | Sidecar | same basename + `.json` | `T02_draft_480p_seedance-2-5.json` |
 | Proxy / poster | `proxies/{assetId}.mp4` / `.jpg` | |
+| Waveform summary | `proxies/waveforms/{assetId}.json` (E5-T03a, regenerable, counts as proxies) | |
 | Export clip | `S{scene}_SH{shot}_T{take}.{mp4\|mov}` (current order numbers, zero-padded 3/2/2) | `S012_SH03_T02.mov` |
 
 `model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order. Scene folder numbers are never reused (`kv` `scene.folderHighWater`, also checked against `scenes/` on disk).

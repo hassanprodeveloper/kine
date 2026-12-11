@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VOLUME_DB_MIN, VOLUME_DB_MAX, RETIME_MIN, RETIME_MAX, defaultTextStyle, EditorProjectSchema, EditorTextStyleSchema, emptyEditorProject, identityTransform, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
+import { VOLUME_DB_MIN, VOLUME_DB_MAX, RETIME_MIN, RETIME_MAX, defaultTextStyle, EditorProjectSchema, EditorTextStyleSchema, emptyEditorProject, identityTransform, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema, EditorWaveformSchema, EditorSaveWaveformCommandPayloadSchema } from "./index";
 
 const clip = (over: Record<string, unknown> = {}) => ({
   id: "e1", name: "c", type: "video", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0,
@@ -182,5 +182,24 @@ describe("editor project v5 audio fields (A-E5-2)", () => {
     ["audio volume 21", aud({ volume: 21 })],
   ])("refuses audio %s", (_n, el) => {
     expect(ok([], [el])).toBe(false);
+  });
+});
+
+describe("EditorWaveformSchema (E5-T03a)", () => {
+  const ok = { version: 1, bucketsPerSecond: 100, durationMs: 1000, peaks: [0, 128, 255] };
+  it("accepts a summary and the save payload", () => {
+    expect(EditorWaveformSchema.safeParse(ok).success).toBe(true);
+    expect(EditorSaveWaveformCommandPayloadSchema.safeParse({ assetId: "a", summary: ok }).success).toBe(true);
+  });
+  it.each([
+    ["version", { version: 2 }],
+    ["rate", { bucketsPerSecond: 50 }],
+    ["duration", { durationMs: 0 }],
+    ["empty peaks", { peaks: [] }],
+    ["peak 256", { peaks: [256] }],
+    ["float peak", { peaks: [1.5] }],
+    ["extra key", { extra: 1 }],
+  ])("refuses %s", (_n, over) => {
+    expect(EditorWaveformSchema.safeParse({ ...ok, ...over }).success).toBe(false);
   });
 });

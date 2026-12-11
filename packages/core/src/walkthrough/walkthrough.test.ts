@@ -439,6 +439,15 @@ describe('walkthrough (DM-11)', () => {
     expect(res).toMatchObject({ rev: stored[0]?.rev ?? 0, changed: false });
   });
 
+  it('edits: editor.saveWaveform stores a summary once and editor.waveform reads it back', async () => {
+    const id = ulid();
+    rig.open.db.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES (?,'audio','import',?,'ready','imported',1)").run(id, `assets/${id}.wav`);
+    const summary = { version: 1, bucketsPerSecond: 100, durationMs: 1000, peaks: [0, 128, 255] };
+    expect(await rig.ok('editor.saveWaveform', { assetId: id, summary })).toEqual({ saved: true });
+    expect(await rig.ok('editor.saveWaveform', { assetId: id, summary })).toEqual({ saved: false });
+    expect(await rig.query('editor.waveform', { assetId: id })).toEqual({ summary });
+  });
+
   it('edits: canvas, film, style, lesson, sound plan, script and scene commands that run no LLM step change their rows', async () => {
     const one = <T = Record<string, unknown>>(sql: string, ...a: unknown[]) => rows<T>(sql, ...a)[0]!;
     const proj = () => one<{ brief_json: string | null; style_json: string | null; style_policy_json: string | null; video_type: string; settings_json: string }>('SELECT brief_json, style_json, style_policy_json, video_type, settings_json FROM project');
