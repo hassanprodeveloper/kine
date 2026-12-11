@@ -65,4 +65,9 @@ test('an empty timeline disables Export', async ({ page }) => {
   await page.goto('/?fixture=editor-empty&source=live');
   const bar = page.getByRole('region', { name: 'Video editor' }).getByRole('toolbar', { name: 'Editor' });
   await expect(bar.getByRole('button', { name: 'Export' })).toBeDisabled();
+  const button = bar.getByRole('button', { name: 'Export' });
+  await button.focus();
+  await expect(page.getByRole('tooltip', { name: 'Nothing to export yet' })).toBeVisible();
+  await button.click({ force: true });
+  await expect(page.getByRole('dialog', { name: 'Export film' })).toHaveCount(0);
 });

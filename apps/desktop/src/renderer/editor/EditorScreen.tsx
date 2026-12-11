@@ -50,7 +50,8 @@ function ExportEntry({ projectId }: { projectId: string }) {
   return (
     <>
       <TooltipTrigger isDisabled={!empty}>
-        <Button variant="secondary" size="sm" isDisabled={empty} onPress={() => setOpen(true)}>Export</Button>
+        {/* Not `isDisabled`: a disabled button gets no hover or focus, so the reason would never show. It stays focusable, looks disabled and ignores the press. */}
+        <Button variant="secondary" size="sm" aria-disabled={empty || undefined} data-disabled={empty || undefined} onPress={() => (empty ? undefined : setOpen(true))}>Export</Button>
         <Tooltip>Nothing to export yet</Tooltip>
       </TooltipTrigger>
       {open ? <ExportDialog mode="editor" projectId={projectId} scenes={[]} destination={lastExportDir} fps={fps} editorProject={project} onClose={() => setOpen(false)} /> : null}
