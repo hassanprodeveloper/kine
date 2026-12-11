@@ -1,4 +1,5 @@
 import { EditorProjectSchema, ShotPromptPreviewResultSchema, FilmContextResultSchema, ProjectPreferencesResultSchema, StyleCandidatesResultSchema, CreditsLedgerSchema, DirectorLastReviewResultSchema, TreatmentGetResultSchema, DirectorStoryResultSchema, TreatmentDifferResultSchema, LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { hexColor } from '../../editor/render/graphics/params';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -17,7 +18,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -722,6 +723,21 @@ describe('editor-film seed (E1-T02b)', () => {
       expect(c.duration).toBe(240_000);
     }
     expect(seed.ui?.view).toBe('editor');
+  });
+});
+
+describe('editor-overlays seed (E6-T01d)', () => {
+  const project = EditorProjectSchema.parse(LIVE_SEEDS['editor-overlays']!.editorAssembled);
+  it('is editor-film plus Overlay 1 with a graphic, a sticker, a text and an image over the first 2 s', () => {
+    expect(project.tracks.main.elements).toEqual(EditorProjectSchema.parse(LIVE_SEEDS['editor-film']!.editorAssembled).tracks.main.elements);
+    const [track] = project.tracks.overlay;
+    expect(track!.name).toBe('Overlay 1');
+    expect(track!.elements.map((e) => e.type)).toEqual(['graphic', 'sticker', 'text', 'image']);
+    expect(track!.elements.every((e) => e.startTime === 0 && e.duration === 240_000)).toBe(true);
+    const [g, , t, i] = track!.elements;
+    expect(g).toMatchObject({ definitionId: 'rectangle', params: { fill: hexColor(0xff0000) }, transform: { x: -600 } });
+    expect(t).toMatchObject({ content: 'Title', transform: { y: 400 } });
+    expect(i).toMatchObject({ assetId: 'img-fixture', opacity: 0.8, transform: { rotate: 15 } });
   });
 });
 

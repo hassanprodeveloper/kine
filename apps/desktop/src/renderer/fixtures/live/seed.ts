@@ -1,6 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
+import { hexColor } from '../../editor/render/graphics/params';
 import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
 import type { CatalogModelsResult, EditorProject, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
@@ -570,6 +571,32 @@ function assembledEditorProject(base: LiveSeed, opts: { placeholders: boolean } 
 /** E1-T02b: the Editor view over the full pipeline; the first `editor.assemble` stores `editorAssembled`. */
 function editorFilmSeed(base: LiveSeed): LiveSeed {
   return { ...withEditorView(base), editorAssembled: assembledEditorProject(base) };
+}
+
+/**
+ * E6-T01d: `editor-film` plus the overlay track "Overlay 1" over the first 2 s: a red rectangle (x -600), a star sticker, a "Title" text (y 400)
+ * and an image (`img-fixture`, rotated 15, opacity 0.8). The fixture resolver answers `img-fixture` with a generated PNG.
+ */
+function editorOverlaysSeed(base: LiveSeed): LiveSeed {
+  const project = structuredClone(base.editorAssembled);
+  if (project === undefined) throw new Error('live seed: editor-overlays needs the assembled project');
+  const el = { startTime: 0, duration: 2 * TICKS_PER_SECOND, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' as const };
+  const at = (x: number, y: number, rotate = 0) => ({ x, y, scaleX: 1, scaleY: 1, rotate });
+  project.tracks.overlay = [
+    {
+      id: 'overlay-1',
+      name: 'Overlay 1',
+      muted: false,
+      hidden: false,
+      elements: [
+        { ...el, id: 'ov-graphic', name: 'Rectangle', type: 'graphic', definitionId: 'rectangle', params: { fill: hexColor(0xff0000) }, transform: at(-600, 0) },
+        { ...el, id: 'ov-sticker', name: 'Star', type: 'sticker', stickerId: 'shapes:star', transform: at(0, 0) },
+        { ...el, id: 'ov-text', name: 'Title', type: 'text', content: 'Title', transform: at(0, 400) },
+        { ...el, id: 'ov-image', name: 'Image', type: 'image', assetId: 'img-fixture', transform: at(0, 0, 15), opacity: 0.8 },
+      ],
+    },
+  ];
+  return { ...base, editorAssembled: project };
 }
 
 /**
@@ -1265,6 +1292,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-empty': withEditorView(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // E6-T01d: `editor-film` plus an overlay track (graphic, sticker, text, image).
+  'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },
   'editor-export-render': editorRenderSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),

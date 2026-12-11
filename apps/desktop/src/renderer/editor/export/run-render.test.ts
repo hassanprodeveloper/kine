@@ -2,7 +2,10 @@
 import { emptyEditorProject, RENDER_MAX_IN_FLIGHT, type EditorElement, type EditorProject, type ExportRenderApi, type RenderTarget } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import type { AudioChunk, ClipSource, DecodedFrame } from '../playback/decoder';
+import { drawFrame } from '../render/draw';
+import { buildRenderScene } from '../render/scene';
 import { runEditorRender } from './run-render';
+import { renderVideo } from './video';
 
 const F = 5000;
 const FPS = 24;
@@ -62,6 +65,7 @@ function fakeCanvas(live: { now: number; max: number }): (w: number, h: number) 
     const ctx = {
       paint: null as number | null,
       clearRect() { this.paint = null; },
+      save() {}, restore() {}, setTransform() {}, drawImage() {}, globalAlpha: 1,
       fillRect() { if (this.paint === null) this.paint = 0; },
       getImageData: () => {
         const data = new Uint8ClampedArray(w * h * 4).fill(ctx.paint ?? 0);
@@ -154,5 +158,23 @@ describe('runEditorRender', () => {
     const f = fakes(target(82), { writeFrame: async () => { throw new Error('boom'); } });
     await expect(run(f, film())).rejects.toThrow('boom');
     expect(f.calls.filter((x) => x === 'abort')).toHaveLength(1);
+  });
+});
+
+describe('export and preview share drawFrame', () => {
+  it('records the same draw log for export frame i as the preview path at the same time and scale', async () => {
+    const p = film();
+    p.tracks.overlay = [{ id: 'o', name: 'o', muted: false, hidden: false, elements: [{ id: 'img', name: 'img', type: 'image', assetId: 'pic', startTime: 0, duration: 24 * F, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user', opacity: 0.5, transform: { x: 30, y: -20, scaleX: 1, scaleY: 1, rotate: 15 } }] }];
+    const t = target(5);
+    const bitmap = { width: 4, height: 4 };
+    const frameAt = Object.assign(async (a: string) => ({ width: 2, height: 2, draw: (c: unknown) => (c as { log: string[] }).log.push(`frame ${a}`), close() {} }) as DecodedFrame, { image: async () => bitmap });
+    const mk = (log: string[]) => ({ log, clearRect: (...a: number[]) => log.push(`clear ${a}`), save: () => log.push('save'), restore: () => log.push('restore'), setTransform: (...a: number[]) => log.push(`T ${a.map((n) => n.toFixed(3))}`), drawImage: () => log.push('image'), set globalAlpha(v: number) { log.push(`alpha ${v}`); }, fillRect() {}, fillStyle: '', globalCompositeOperation: '', getImageData: () => ({ data: new Uint8ClampedArray(2 * 2 * 4) }) });
+    const exportLog: string[] = [];
+    await renderVideo(p, t, frameAt as never, async () => {}, new AbortController().signal, undefined, (w, h) => ({ width: w, height: h, getContext: () => mk(exportLog) }) as unknown as OffscreenCanvas);
+    const previewLog: string[] = [];
+    const scene = buildRenderScene(p);
+    for (let i = 0; i < 5; i++) await drawFrame(mk(previewLog) as unknown as CanvasRenderingContext2D, scene, i * F, { width: 2, height: 2 }, { frame: async (a) => frameAt(a), image: async () => bitmap });
+    expect(exportLog.length).toBeGreaterThan(5);
+    expect(exportLog).toEqual(previewLog);
   });
 });

@@ -5,8 +5,9 @@
 import { frameOf, snapToFrame, ticksPerFrame, TICKS_PER_SECOND } from '@kine/schema';
 import type { EditorState } from '../store/editor-store';
 import { projectDuration } from '../store/selectors';
-import { CanvasRenderer } from '../preview/canvas-renderer';
-import { buildScene } from '../preview/scene-builder';
+import { drawFrame, type RenderSources } from '../render/draw';
+import { imageUrl, loadImageBitmap } from '../render/image-source';
+import { buildRenderScene, topDrawnAsset } from '../render/scene';
 import { AudioManager } from './audio-manager';
 import { createClock, type Clock } from './clock';
 import { PlaybackDecoder } from './decoder';
@@ -20,14 +21,14 @@ export interface StoreLike {
 export class PlaybackManager {
   private readonly decoder: PlaybackDecoder;
   private readonly audio = new AudioManager();
-  private readonly renderer: CanvasRenderer;
+  private readonly sources: RenderSources;
   private clock: Clock | null = null;
   private raf = 0;
   private readonly written = new Set<number>();
   private lastDrawnFrame = -1;
   private drawing = false;
   private pending: number | null = null;
-  private scene: ReturnType<typeof buildScene> | null = null;
+  private scene: ReturnType<typeof buildRenderScene> | null = null;
   private sceneProject: unknown = null;
   private readonly unsubscribe: () => void;
 
@@ -37,10 +38,13 @@ export class PlaybackManager {
     private readonly canvas: HTMLCanvasElement,
   ) {
     this.decoder = new PlaybackDecoder(projectId);
-    this.renderer = new CanvasRenderer(canvas, async (assetId, local) => {
-      const src = await this.decoder.source(assetId);
-      return src.frame(local / TICKS_PER_SECOND);
-    });
+    this.sources = {
+      frame: async (assetId, local) => {
+        const src = await this.decoder.source(assetId);
+        return src.frame(local / TICKS_PER_SECOND);
+      },
+      image: (assetId) => loadImageBitmap(imageUrl(projectId, assetId)),
+    };
     let prev = store.getState();
     this.unsubscribe = store.subscribe((s) => {
       const before = prev;
@@ -117,16 +121,18 @@ export class PlaybackManager {
     }
     this.drawing = true;
     if (project !== this.sceneProject) {
-      this.scene = buildScene(project);
+      this.scene = buildRenderScene(project);
       this.sceneProject = project;
     }
     const frameTime = snapToFrame(frame * ticksPerFrame(fps), fps);
     this.lastDrawnFrame = frame;
-    void this.renderer
-      .render(this.scene!, frameTime)
-      .catch(() => false)
-      .then(() => {
+    const ctx = this.canvas.getContext('2d');
+    const stage = { width: this.canvas.width, height: this.canvas.height };
+    void (ctx === null ? Promise.resolve({ drawn: [] as string[] }) : drawFrame(ctx, this.scene!, frameTime, stage, this.sources))
+      .catch(() => ({ drawn: [] as string[] }))
+      .then(({ drawn }) => {
         this.canvas.dataset['frameTime'] = String(frameTime);
+        this.canvas.dataset['frameAsset'] = topDrawnAsset(project, drawn);
         this.drawing = false;
         if (this.pending !== null) {
           const next = this.pending;

@@ -5,10 +5,32 @@ import { setTickerClock } from '../../store/ticker';
 import { setOpeningViewport } from '../../canvas/live/flow';
 import clipUrl from '../../../../../../tooling/fake-provider/media/clip.mp4?url';
 import { setEditorMediaResolver } from '../../editor/media/url';
+import { hexColor } from '../../editor/render/graphics/params';
 import { installMedia, watchTheme } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
 import { openingViewFor } from './view';
+
+let fixtureImage: string | null = null;
+/** A 400 × 400 blue square with a white diagonal, as a PNG data URL. */
+function fixtureImageUrl(): string {
+  if (fixtureImage === null) {
+    const c = document.createElement('canvas');
+    c.width = 400;
+    c.height = 400;
+    const g = c.getContext('2d')!;
+    g.fillStyle = hexColor(0x2255cc);
+    g.fillRect(0, 0, 400, 400);
+    g.strokeStyle = hexColor(0xffffff);
+    g.lineWidth = 24;
+    g.beginPath();
+    g.moveTo(40, 40);
+    g.lineTo(360, 360);
+    g.stroke();
+    fixtureImage = c.toDataURL('image/png');
+  }
+  return fixtureImage;
+}
 
 const ProjectScreen = lazy(() => import('../../canvas/ProjectScreen'));
 const HomeScreen = lazy(() => import('../../home/HomeScreen'));
@@ -93,7 +115,8 @@ export default function LiveFixture({ name }: { name: string }) {
   }, [name]);
   // E1-T02b (A-E1-6): every editor video asset plays clip.mp4.
   useLayoutEffect(() => {
-    setEditorMediaResolver(() => clipUrl);
+    // E6-T01d: the still image `img-fixture` is a generated PNG (CSP allows data:).
+    setEditorMediaResolver((_projectId, assetId) => (assetId === 'img-fixture' ? fixtureImageUrl() : clipUrl));
     return () => setEditorMediaResolver(null);
   }, []);
   if (ok === null) return null;

@@ -46,6 +46,13 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `commands/scene/{toggle-bookmark,remove-bookmark}.ts`, `timeline/bookmarks/utils.ts` | `.../timeline/ops/markers.ts` | E3-T04 | pure `Command`s; user markers have `sceneId: null`, `marker-<n>` ids; scene markers are refused |
 | `services/renderer/scene-builder.ts` | `.../preview/scene-builder.ts`, `.../playback/resolve.ts` | E3-T04 | main and overlay tracks, bottom to top; hidden tracks and elements skipped |
 | `actions/definitions.ts` (`ACTIONS`, `ACTION_DEFAULT_SHORTCUTS`), `actions/keybinding.ts` | `.../shortcuts/keymap.ts` | E3-T05 | reduced to the E3 actions; one table of labels and default keys, exact modifiers, ⌘ on macOS and Ctrl elsewhere; Kine adds M, R, ⌥←/→ and Esc |
+| `services/renderer/nodes/{base,root,visual,video,image}-node.ts` | `apps/desktop/src/renderer/editor/render/nodes/*` | E6-T01b | visual adds transform, opacity, elementId, trackId and `startTime` for `timeOffset`; effects, masks, blend and retime dropped; video and image keep the Kine `assetId`. Replaces `preview/nodes/*` (E1-T04), deleted in E6-T01d |
+| `services/renderer/scene-builder.ts` | `apps/desktop/src/renderer/editor/render/scene.ts` | E6-T01b, E6-T01c | `buildScene`, `buildTrackNodes`, `getVisibleSortedElements`; every visual element type (E6-T01c adds text, sticker, graphic). Replaces `preview/scene-builder.ts`, deleted in E6-T01d |
+| `services/renderer/resolve.ts` | `apps/desktop/src/renderer/editor/render/resolve.ts` | E6-T01b | all active nodes with local times. Replaces `preview/resolve.ts`, deleted in E6-T01d |
+| `services/renderer/canvas-renderer.ts`, `nodes/text-node.ts` `renderTextToContext` | `apps/desktop/src/renderer/editor/render/draw.ts`, `render/geometry.ts` | E6-T01b | 2D compositor, translate-rotate-scale matrix; wasm compositor dropped. Replaces `preview/canvas-renderer.ts`, deleted in E6-T01d |
+| `text/{layout,background,typography,primitives,measure-element}.ts`, `nodes/text-node.ts` | `apps/desktop/src/renderer/editor/render/text/*`, `render/nodes/text-node.ts` | E6-T01c | positional args; Kine `EditorTextStyle`; padding and offset scale by stage height / 1080 (A-E6-T01c-1); animation dropped |
+| `nodes/{graphic,sticker}-node.ts`, `graphics/*`, `params/*`, `stickers/*` | `apps/desktop/src/renderer/editor/render/nodes/*`, `render/graphics/*`, `render/stickers/*` | E6-T01c | see the E6-T01c report: only the `shapes` provider; an unknown key draws nothing; hex defaults built by `hexColor` |
+| (no upstream) | `apps/desktop/src/renderer/editor/playback/playback-manager.ts`, `export/video.ts` | E6-T01d | preview and export call `buildRenderScene` and `drawFrame`; the old single-clip modules are gone |
 
 ## Paths per slice
 

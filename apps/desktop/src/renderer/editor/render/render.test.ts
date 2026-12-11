@@ -4,7 +4,7 @@ import type { DecodedFrame } from '../playback/decoder';
 import { drawFrame, type RenderSources } from './draw';
 import { containRect, nodeMatrix, stageScale } from './geometry';
 import { resolveFrame } from './resolve';
-import { buildRenderScene } from './scene';
+import { buildRenderScene, topDrawnAsset } from './scene';
 
 const F = 5000; // ticks per frame at 24 fps
 const base = { trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto' as const };
@@ -181,5 +181,19 @@ describe('drawFrame', () => {
     p.tracks.main.elements = [video('m', 0, F)];
     const sources = { ...fakeSources(), frame: async () => null };
     expect(await drawFrame(fakeCtx().ctx, buildRenderScene(p), 0, stage, sources)).toEqual({ drawn: [] });
+  });
+});
+
+describe('data-frame-asset selection', () => {
+  it('names the topmost drawn video or image, skipping text, sticker and graphic', () => {
+    const p = emptyEditorProject();
+    p.tracks.main.elements = [video('m', 0, F)];
+    p.tracks.overlay = [
+      track('o0', [{ ...base, id: 't', name: 't', type: 'text', startTime: 0, duration: F, content: 'x' } as EditorElement]),
+      track('o1', [image('i', 0, F)]),
+    ];
+    const drawn = ['m', 'i', 't']; // scene order: main, overlay 1, overlay 0
+    expect(topDrawnAsset(p, drawn)).toBe('a-i');
+    expect(topDrawnAsset(p, [])).toBe('');
   });
 });

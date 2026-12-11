@@ -41,3 +41,14 @@ export function buildRenderScene(project: EditorProject): RootNode {
   }
   return root;
 }
+
+/** The asset of the topmost drawn video or image element (text, sticker and graphic are skipped), or empty. */
+export function topDrawnAsset(project: EditorProject, drawn: string[]): string {
+  const byId = new Map<string, EditorElement>();
+  for (const t of [project.tracks.main, ...project.tracks.overlay]) for (const e of t.elements) byId.set(e.id, e);
+  for (let i = drawn.length - 1; i >= 0; i--) {
+    const e = byId.get(drawn[i]!);
+    if (e !== undefined && (e.type === 'video' || e.type === 'image')) return e.assetId;
+  }
+  return '';
+}
