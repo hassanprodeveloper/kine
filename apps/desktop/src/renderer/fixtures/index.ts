@@ -18,6 +18,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'canvas-node-spec': () => import('./CanvasNodeSpec'),
   'canvas-app-view': () => import('./CanvasAppView'),
   'export-dialog': () => import('./ExportDialogFixture'),
+  'editor-render-golden': () => import('./EditorRenderGolden'),
   ...S6_FIXTURES,
 };
 

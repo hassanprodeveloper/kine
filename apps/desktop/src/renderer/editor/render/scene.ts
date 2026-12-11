@@ -1,9 +1,12 @@
-// The render tree of a whole project. Ported from opencut-classic (pinned cf5e79e9) apps/web/src/services/renderer/scene-builder.ts (buildScene, buildTrackNodes, getVisibleSortedElements), reduced to video and image nodes (A-E6-3); text, sticker and graphic come in E6-T01c.
+// The render tree of a whole project. Ported from opencut-classic (pinned cf5e79e9) apps/web/src/services/renderer/scene-builder.ts (buildScene, buildTrackNodes, getVisibleSortedElements), every visual element type (A-E6-3).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
-import { identityTransform, type EditorElement, type EditorProject, type EditorTrack } from '@kine/schema';
+import { defaultTextStyle, identityTransform, type EditorElement, type EditorProject, type EditorTrack } from '@kine/schema';
 import { projectDuration } from '../store/selectors';
+import { GraphicNode } from './nodes/graphic-node';
 import { ImageNode } from './nodes/image-node';
 import { RootNode } from './nodes/root-node';
+import { StickerNode } from './nodes/sticker-node';
+import { TextNode } from './nodes/text-node';
 import { VideoNode } from './nodes/video-node';
 
 /** Visible elements of a track, by start then id. */
@@ -13,14 +16,14 @@ function visibleSorted(track: EditorTrack): EditorElement[] {
     .sort((a, b) => a.startTime - b.startTime || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** Bottom to top: main, then overlay tracks from the last index up to index 0. Hidden tracks and elements are skipped; types not drawn yet draw nothing. */
+/** Bottom to top: main, then overlay tracks from the last index up to index 0. Hidden tracks and elements are skipped; audio and placeholders draw nothing. */
 export function buildRenderScene(project: EditorProject): RootNode {
   const root = new RootNode({ duration: projectDuration(project) });
   for (const track of [project.tracks.main, ...[...project.tracks.overlay].reverse()]) {
     if (track.hidden) continue;
     for (const e of visibleSorted(track)) {
-      if (e.type !== 'video' && e.type !== 'image') continue;
-      const params = {
+      if (e.type === 'audio' || e.type === 'placeholder') continue;
+      const base = {
         startTime: e.startTime,
         duration: e.duration,
         trimStart: e.trimStart,
@@ -28,9 +31,12 @@ export function buildRenderScene(project: EditorProject): RootNode {
         opacity: e.opacity ?? 1,
         elementId: e.id,
         trackId: track.id,
-        assetId: e.assetId,
       };
-      root.add(e.type === 'video' ? new VideoNode(params) : new ImageNode(params));
+      if (e.type === 'video') root.add(new VideoNode({ ...base, assetId: e.assetId }));
+      else if (e.type === 'image') root.add(new ImageNode({ ...base, assetId: e.assetId }));
+      else if (e.type === 'text') root.add(new TextNode({ ...base, content: e.content, style: e.style ?? defaultTextStyle() }));
+      else if (e.type === 'sticker') root.add(new StickerNode({ ...base, stickerId: e.stickerId }));
+      else root.add(new GraphicNode({ ...base, definitionId: e.definitionId, params: e.params }));
     }
   }
   return root;
