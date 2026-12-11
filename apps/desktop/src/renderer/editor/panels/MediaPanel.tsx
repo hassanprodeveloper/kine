@@ -1,11 +1,17 @@
 // Media panel (E1-T05, A-E1-9): the timeline's clips under their scene marker, in timeline order. Read-only; one selection with the timeline.
+import { useEffect, useState } from 'react';
 import { formatTimecode, type EditorElement } from '@kine/schema';
 import { useStore } from 'zustand';
+import { getKine } from '../../kine';
 import { kineStore } from '../../store';
-import { Button, GridList, GridListHeader, GridListItem, GridListSection, Tab, TabList, TabPanel, Tabs, Text } from '../../ui/kit';
+import { Button, FormMessage, GridList, GridListHeader, GridListItem, GridListSection, SearchField, Tab, TabList, TabPanel, Tabs, Text } from '../../ui/kit';
+import { buildGraphicPreviewUrl, getGraphicDefinition, registerDefaultGraphics, graphicsRegistry } from '../render/graphics';
+import { shapesProvider } from '../render/stickers/providers/shapes';
+import type { StickerItem } from '../render/stickers/types';
 import { posterUrl } from '../media/url';
 import { allElements, sceneOf } from '../store/selectors';
-import { useEditor } from '../store/context';
+import { useEditor, useEditorStore } from '../store/context';
+import { graphicElement, imageElement, imageName, insertElementCommand, stickerElement } from '../overlays/elements';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
 import styles from './panels.module.css';
 
@@ -72,21 +78,104 @@ function MediaList() {
   );
 }
 
-/** The Media panel (E6-T02): the clip list and a Text tab that adds a text overlay at the playhead (A-E6-7). */
+/** The Media tab's "Add image…" (A-E6-8): the engine copies the picked file; the panel then inserts an `image` element (A-E6-7). */
+function AddImage() {
+  const ready = useEditor((s) => s.status === 'ready');
+  const execute = useEditor((s) => s.execute);
+  const editorStore = useEditorStore();
+  const projectId = useStore(kineStore, (s) => s.ui.projectId) ?? '';
+  const [error, setError] = useState<string | null>(null);
+  const add = () => {
+    setError(null);
+    getKine()
+      .command('media.import', { kind: 'image', role: 'reference', target: { editor: true } }, `project:${projectId}`)
+      .then((r) => {
+        if (r.assetId === null) return;
+        const { project } = editorStore.getState();
+        execute(insertElementCommand(imageElement(r.assetId, imageName(project))));
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+  return (
+    <>
+      <Button variant="secondary" isDisabled={!ready} onPress={add}>Add image…</Button>
+      {error === null ? null : <FormMessage>{error}</FormMessage>}
+    </>
+  );
+}
+
+/** The browse grid shared by Stickers and Graphics: Enter or double-click inserts the item. */
+function PreviewGrid({ label, items, onInsert }: { label: string; items: { id: string; name: string; previewUrl: string }[]; onInsert: (id: string) => void }) {
+  return (
+    <GridList
+      aria-label={label}
+      layout="grid"
+      selectionMode="single"
+      selectionBehavior="replace"
+      onAction={(key) => onInsert(String(key))}
+      renderEmptyState={() => <Text className={styles.quiet}>No matches</Text>}
+      className={`react-aria-GridList ${styles.grid}`}
+    >
+      {items.map((it) => (
+        <GridListItem key={it.id} id={it.id} textValue={it.name} aria-label={it.name} className={`react-aria-GridListItem ${styles.cell}`}>
+          <img alt="" src={it.previewUrl} className={styles.preview} draggable={false} />
+          <Text className={styles.cellName}>{it.name}</Text>
+        </GridListItem>
+      ))}
+    </GridList>
+  );
+}
+
+function StickersTab() {
+  const execute = useEditor((s) => s.execute);
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<StickerItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    void shapesProvider.search({ query }).then((r) => live && setItems(r.items));
+    return () => {
+      live = false;
+    };
+  }, [query]);
+  return (
+    <>
+      <SearchField aria-label="Search stickers" placeholder="Search stickers" value={query} onChange={setQuery} />
+      <PreviewGrid label="Stickers" items={items} onInsert={(id) => { const it = items.find((i) => i.id === id); if (it) execute(insertElementCommand(stickerElement(it.id, it.name))); }} />
+    </>
+  );
+}
+
+function GraphicsTab() {
+  const execute = useEditor((s) => s.execute);
+  registerDefaultGraphics();
+  const items = graphicsRegistry.getAll().map((d) => ({ id: d.id, name: getGraphicDefinition(d.id).name, previewUrl: buildGraphicPreviewUrl(d.id) }));
+  return <PreviewGrid label="Graphics" items={items} onInsert={(id) => execute(insertElementCommand(graphicElement(id)))} />;
+}
+
+/** The Media panel (E6-T02, E6-T03): the clip list with "Add image…", a Text tab, and the Stickers and Graphics grids; every insert is one undoable command at the playhead (A-E6-7). */
 export default function MediaPanel() {
   const ready = useEditor((s) => s.status === 'ready');
   const execute = useEditor((s) => s.execute);
   return (
     <Tabs className={styles.tabs}>
       <TabList aria-label="Media panel">
-        <Tab id="media">Media</Tab>
-        <Tab id="text">Text</Tab>
+        <Tab id="media" className={`react-aria-Tab ${styles.tab}`}>Media</Tab>
+        <Tab id="text" className={`react-aria-Tab ${styles.tab}`}>Text</Tab>
+        <Tab id="stickers" className={`react-aria-Tab ${styles.tab}`}>Stickers</Tab>
+        <Tab id="graphics" className={`react-aria-Tab ${styles.tab}`}>Graphics</Tab>
       </TabList>
       <TabPanel id="media" className={styles.tabPanel}>
+        <AddImage />
         <MediaList />
       </TabPanel>
       <TabPanel id="text" className={styles.tabPanel}>
         <Button variant="secondary" isDisabled={!ready} onPress={() => execute(insertOverlayCommand(textElement()))}>Add text</Button>
+      </TabPanel>
+      <TabPanel id="stickers" className={styles.tabPanel}>
+        <StickersTab />
+      </TabPanel>
+      <TabPanel id="graphics" className={styles.tabPanel}>
+        <GraphicsTab />
       </TabPanel>
     </Tabs>
   );

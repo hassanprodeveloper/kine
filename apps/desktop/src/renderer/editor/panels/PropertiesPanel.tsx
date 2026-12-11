@@ -4,6 +4,7 @@ import { Heading, Text } from '../../ui/kit';
 import { elementById, sceneOf } from '../store/selectors';
 import { useEditor } from '../store/context';
 import { usePlaceholderStatus } from '../timeline/Placeholder';
+import GraphicProperties from './properties/GraphicProperties';
 import TextProperties from './properties/TextProperties';
 import styles from './panels.module.css';
 
@@ -23,6 +24,8 @@ export default function PropertiesPanel() {
 
   if (el.type === 'text') return <TextProperties key={el.id} element={el} />;
 
+  if (el.type === 'graphic') return <GraphicProperties key={el.id} element={el} />;
+
   const scene = sceneOf(project, el.id);
   const sceneLabel = project.markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? '—';
   const tc = (t: number) => formatTimecode(t, fps);
@@ -33,6 +36,11 @@ export default function PropertiesPanel() {
     ['End', tc(el.startTime + el.duration)],
     ['Origin', 'Auto-assembled'],
     ['Status', status ?? 'No ready take'],
+  ] : el.type === 'image' || el.type === 'sticker' ? [
+    ['Start', tc(el.startTime)],
+    ['Duration', tc(el.duration)],
+    ['End', tc(el.startTime + el.duration)],
+    ['Origin', el.origin === 'auto' ? 'Auto-assembled' : 'Edited'],
   ] : [
     ['Scene', sceneLabel],
     ['Shot / Take', shotTake(el.name)],

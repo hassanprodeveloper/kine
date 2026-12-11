@@ -56,6 +56,8 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `fonts/system-fonts.ts` | `apps/desktop/src/renderer/editor/render/text/fonts.ts` | E6-T02 | the nine system families only; Google fonts and the font atlas not ported (A-E6-5) |
 | `timeline/creation.ts` | `.../overlays/insert.ts` | E6-T02 | `DEFAULT_NEW_ELEMENT_DURATION` and the text element defaults; one pure `Command` placed through `resolveTrackPlacement` and `buildEmptyTrack` (A-E6-7) |
 | `timeline/defaults.ts`, `commands/timeline/element/update-elements.ts` | `.../overlays/update.ts` | E6-T02 | text defaults come from `defaultTextStyle()` in the schema; the update is a patch merge into one element (A-E6-9) |
+| `timeline/creation.ts` (new element defaults) | `.../overlays/elements.ts` | E6-T03 | image, sticker and graphic element factories with identity transform and opacity 1; graphic params are the definition defaults (A-E6-7) |
+| `stickers/index.ts` (browse, search), `graphics/index.ts` (previews), `components/editor/panels/assets/*` (behaviour only) | `.../panels/MediaPanel.tsx` | E6-T03 | the panels call the shapes provider `search` and `buildGraphicPreviewUrl`; UI rebuilt on `K/`, no upstream markup copied |
 
 ## Paths per slice
 

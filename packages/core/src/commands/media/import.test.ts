@@ -35,6 +35,7 @@ afterEach(async () => {
 interface Rig {
   open: OpenProject;
   probe: { fn: (file: string) => Promise<ProbeInfo | void> };
+  pick: { path: string | null };
   call(type: string, payload: unknown): Promise<Result>;
   ok<T>(type: string, payload: unknown): Promise<T>;
   shotId: string;
@@ -47,7 +48,7 @@ async function boot(): Promise<Rig> {
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
   const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
-  const rig = { probe: { fn: () => Promise.resolve({ width: 1920, height: 1080, durationMs: 2000, codec: 'prores', container: 'mov' }) } } as unknown as Rig;
+  const rig = { pick: { path: null }, probe: { fn: () => Promise.resolve({ width: 1920, height: 1080, durationMs: 2000, codec: 'prores', container: 'mov' }) } } as unknown as Rig;
   let projects!: import('../../project/service').ProjectService;
   const fakes = defineModule({
     id: 'fakes',
@@ -55,6 +56,7 @@ async function boot(): Promise<Rig> {
     init: (c) => {
       projects = c.get('projects');
       c.provide('credentials', fakeCredentials() as never);
+      c.provide('hostRpc', { call: () => Promise.resolve({ path: rig.pick.path }) } as never);
       c.get('downloader').setProbe((f) => rig.probe.fn(f));
     },
   });
@@ -160,6 +162,33 @@ describe('media.import', () => {
     const { takeIds } = await r.ok<{ takeIds: string[] }>('sheet.generate', { lookId: c.lookId, modelId: 'seedream-5.5' });
     const req = JSON.parse(rows(r, 'SELECT request_json FROM take WHERE id = ?', takeIds[0])[0]!.request_json as string) as { references: { assetId: string }[] };
     expect(req.references.map((x) => x.assetId)).toEqual([a.assetId, b.assetId]);
+  });
+
+  it('an editor target stores an image import attached to nothing and answers its assetId', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({ width: 64, height: 64 });
+    const before = rows(r, 'SELECT COUNT(*) AS n FROM take')[0];
+    const out = await r.ok<{ assetId: string }>('media.import', { kind: 'image', role: 'reference', target: { editor: true }, path: source('ed.png', Buffer.from('png')) });
+    const row = rows(r, 'SELECT role, origin, state, rel_path FROM asset WHERE id = ?', out.assetId)[0]!;
+    expect(row).toEqual({ role: 'import', origin: 'imported', state: 'ready', rel_path: `imports/${out.assetId}.png` });
+    expect(existsSync(join(r.open.root, row.rel_path as string))).toBe(true);
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM take')[0]).toEqual(before);
+  });
+
+  it('an editor target refuses a video and a take role, writing nothing', async () => {
+    const r = await boot();
+    const before = rows(r, 'SELECT COUNT(*) AS n FROM asset')[0];
+    const v = await r.call('media.import', { kind: 'video', role: 'reference', target: { editor: true }, path: source('v.mp4', Buffer.from('v')) });
+    expect(v.ok ? 'ok' : v.error.message).toBe('an editor import must be an image');
+    const t = await r.call('media.import', { kind: 'image', role: 'take', target: { editor: true }, path: source('t.png', Buffer.from('t')) });
+    expect(t.ok ? 'ok' : t.error.code).toBe('invalid_request');
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM asset')[0]).toEqual(before);
+  });
+
+  it('an editor target with a cancelled dialog answers assetId null', async () => {
+    const r = await boot();
+    const out = await r.ok<{ assetId: string | null }>('media.import', { kind: 'image', role: 'reference', target: { editor: true } });
+    expect(out.assetId).toBeNull();
   });
 
   it('refuses a look reference that is a video or for an unknown look, writing nothing', async () => {

@@ -10,6 +10,7 @@ import { loadThumbnails } from '../media/thumbnails';
 import { posterUrl } from '../media/url';
 import styles from './Timeline.module.css';
 import { TRACK_HEIGHT_PX } from './layout';
+import { clipFill } from './theme';
 import { TICKS_PER_SECOND } from '@kine/schema';
 
 /** Kine's clips are 16:9 frames; the strip crops to the slot (`object-fit: cover`). */
@@ -100,7 +101,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       onPointerCancel={() => interaction.cancel()}
       onKeyDown={key}
     >
-      <Text className={styles.clipName}>{element.name}</Text>
+      <Text className={styles.clipName} style={clipFill(element.type) === null ? undefined : ({ '--clip-fill': clipFill(element.type) } as React.CSSProperties)}>{element.name}</Text>
       <Filmstrip element={element} projectId={projectId} width={width} />
       <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
       <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />

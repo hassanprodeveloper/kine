@@ -7,6 +7,8 @@ import { createEditorStore } from '../store/editor-store';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
 import MediaPanel from './MediaPanel';
 import PropertiesPanel, { shotTake } from './PropertiesPanel';
+import { hexColor, WHITE } from '../render/graphics/params';
+const GREEN = hexColor(0x00ff00);
 
 afterEach(cleanup);
 // jsdom has no Web Animations; the Tabs selection indicator reads them.
@@ -117,5 +119,49 @@ describe('Text tab and TextProperties (E6-T02)', () => {
     fireEvent.blur(box);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(store.getState().project.tracks.overlay[0]?.elements[0]?.name).toBe('Hello');
+  });
+});
+
+describe('Stickers, Graphics and graphic Properties (E6-T03)', () => {
+  it('the Graphics tab lists the four definitions and Enter inserts the focused one', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Graphics' }));
+    const grid = screen.getByRole('grid', { name: 'Graphics' });
+    expect(within(grid).getAllByRole('row').map((r) => r.getAttribute('aria-label'))).toEqual(['Rectangle', 'Ellipse', 'Polygon', 'Star']);
+    const row = within(grid).getByRole('row', { name: 'Rectangle' });
+    row.focus();
+    fireEvent.keyDown(row, { key: 'Enter' });
+    fireEvent.keyUp(row, { key: 'Enter' });
+    const el = store.getState().project.tracks.overlay[0]?.elements[0];
+    expect(el).toMatchObject({ type: 'graphic', definitionId: 'rectangle', name: 'Rectangle' });
+    expect(store.getState().selectedId).toBe(el?.id);
+  });
+
+  it('the Stickers search filters by name and keywords', async () => {
+    render(setup().ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Stickers' }));
+    expect(await screen.findAllByRole('row', { name: /Star|Rectangle|Ellipse|Polygon/ })).toHaveLength(4);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search stickers' }), { target: { value: 'star' } });
+    await vi.waitFor(() => expect(within(screen.getByRole('grid', { name: 'Stickers' })).getAllByRole('row').map((r) => r.getAttribute('aria-label'))).toEqual(['Star']));
+  });
+
+  it('a selected graphic shows one field per param and a fill change is one command', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Graphics' }));
+    const row = screen.getByRole('row', { name: 'Rectangle' });
+    row.focus();
+    fireEvent.keyDown(row, { key: 'Enter' });
+    fireEvent.keyUp(row, { key: 'Enter' });
+    const fill = screen.getByRole('textbox', { name: 'Fill' });
+    expect(screen.getByRole('textbox', { name: 'Corner radius' })).toBeTruthy();
+    fireEvent.change(fill, { target: { value: GREEN } });
+    fireEvent.blur(fill);
+    const el = store.getState().project.tracks.overlay[0]?.elements[0];
+    expect(el?.type === 'graphic' && el.params.fill).toBe(GREEN);
+    store.getState().undo();
+    const back = store.getState().project.tracks.overlay[0]?.elements[0];
+    expect(back?.type === 'graphic' && back.params.fill).toBe(WHITE);
   });
 });

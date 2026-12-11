@@ -7,7 +7,7 @@ export const MediaRevealResultSchema = z.strictObject({});
 
 /**
  * `media.import {kind, role, target, path?}` (03 §3, 10 §6, V14-T06): copy a picked file untouched into the film and attach
- * it as a take of a video card (`{cardId}`) or a reference of a shot (`{shotId}`). A `{lookId}` target (an image, role `reference`) appends the asset to the look's `references_json` (V14-T18).
+ * it as a take of a video card (`{cardId}`) or a reference of a shot (`{shotId}`). A `{lookId}` target (an image, role `reference`) appends the asset to the look's `references_json` (V14-T18). An `{editor: true}` target (an image, role `reference`) stores the import and attaches it to nothing (E6-T03, A-E6-8).
  * Without `path` the engine opens the host file dialog; a cancelled dialog answers `assetId: null`.
  */
 export const MediaImportPayloadSchema = z.strictObject({
@@ -17,6 +17,7 @@ export const MediaImportPayloadSchema = z.strictObject({
     z.strictObject({ cardId: z.string().min(1) }),
     z.strictObject({ lookId: z.string().min(1) }),
     z.strictObject({ shotId: z.string().min(1) }),
+    z.strictObject({ editor: z.literal(true) }),
   ]),
   path: z.string().min(1).optional(),
 });

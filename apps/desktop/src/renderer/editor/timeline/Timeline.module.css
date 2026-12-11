@@ -239,7 +239,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: var(--surface-card);
+  background: var(--clip-fill, var(--surface-card));
   color: var(--text);
   font-size: var(--kit-font-size-sm);
   line-height: var(--spacing-5);

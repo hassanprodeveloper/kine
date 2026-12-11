@@ -22,3 +22,11 @@ export const TIMELINE_TRACK_THEME: Record<TimelineTrackKind, { fill: string; wav
 
 export const SELECTED_TRACK_ROW_FILL = 'var(--surface-hover)';
 export const TIMELINE_MARKER_COLOR = 'var(--brand-mark)';
+
+/** The clip's name-bar fill by element type (E6-T03): sticker and graphic use the graphic fill, text the text fill, image the video fill; null keeps the card surface. */
+export function clipFill(type: string): string | null {
+  const kind: TimelineTrackKind | null = type === 'sticker' || type === 'graphic' ? 'graphic' : type === 'text' ? 'text' : type === 'image' || type === 'video' ? 'video' : null;
+  if (kind === null) return null;
+  const fill = TIMELINE_TRACK_THEME[kind].fill;
+  return fill === 'transparent' ? null : fill;
+}
