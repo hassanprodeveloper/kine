@@ -1,6 +1,6 @@
 // Desktop vitest, node/jsdom: no OffscreenCanvas or OfflineAudioContext here, so a fake canvas/2D context (one flat colour per canvas) and a fake `resample` stand in.
 import { emptyEditorProject, RENDER_MAX_IN_FLIGHT, type EditorElement, type EditorProject, type ExportRenderApi, type RenderTarget } from '@kine/schema';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AudioChunk, ClipSource, DecodedFrame } from '../playback/decoder';
 import { drawFrame } from '../render/draw';
 import { buildRenderScene } from '../render/scene';
@@ -162,6 +162,7 @@ describe('runEditorRender', () => {
 });
 
 describe('export and preview share drawFrame', () => {
+  afterEach(() => vi.unstubAllGlobals());
   it('records the same draw log for export frame i as the preview path at the same time and scale', async () => {
     const p = film();
     p.tracks.overlay = [{ id: 'o', name: 'o', muted: false, hidden: false, elements: [{ id: 'img', name: 'img', type: 'image', assetId: 'pic', startTime: 0, duration: 24 * F, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user', opacity: 0.5, transform: { x: 30, y: -20, scaleX: 1, scaleY: 1, rotate: 15 } }] }];
@@ -175,6 +176,28 @@ describe('export and preview share drawFrame', () => {
     const scene = buildRenderScene(p);
     for (let i = 0; i < 5; i++) await drawFrame(mk(previewLog) as unknown as CanvasRenderingContext2D, scene, i * F, { width: 2, height: 2 }, { frame: async (a) => frameAt(a), image: async () => bitmap });
     expect(exportLog.length).toBeGreaterThan(5);
+    expect(exportLog).toEqual(previewLog);
+  });
+
+  it('records the same log with element effects and a blur background (canvas path)', async () => {
+    const p = film();
+    p.background = { type: 'blur', intensity: 35 };
+    p.tracks.main.elements[0] = { ...p.tracks.main.elements[0]!, effects: [{ id: 'f', type: 'blur', params: { intensity: 15 }, enabled: true }] } as EditorElement;
+    p.tracks.overlay = [{ id: 'o', name: 'o', muted: false, hidden: false, elements: [{ id: 'fx', name: 'fx', type: 'effect', effectType: 'blur', params: { intensity: 50 }, startTime: 0, duration: 24 * F, trimStart: 0, trimEnd: 0, hidden: false, origin: 'user' }] }];
+    // No OffscreenCanvas in node: effect layers come from a fake one that records into the log of the context under test.
+    let sink: string[] = [];
+    const mk = (log: string[], name: string) => ({ canvas: { name }, log, clearRect: (...a: number[]) => log.push(`${name} clear ${a}`), save: () => log.push(`${name} save`), restore: () => log.push(`${name} restore`), setTransform: (...a: number[]) => log.push(`${name} T ${a.map((n) => n.toFixed(3))}`), drawImage: (s: { name?: string }) => log.push(`${name} image ${s.name ?? '?'}`), set globalAlpha(v: number) { log.push(`${name} alpha ${v}`); }, set filter(v: string) { log.push(`${name} filter ${v}`); }, fillRect() {}, fillStyle: '', globalCompositeOperation: '', getImageData: () => ({ data: new Uint8ClampedArray(2 * 2 * 4) }) });
+    vi.stubGlobal('OffscreenCanvas', class { name = 'layer'; getContext() { return mk(sink, 'layer'); } });
+    const frameAt = Object.assign(async (a: string) => ({ width: 2, height: 2, draw: (c: unknown) => (c as { log: string[] }).log.push(`frame ${a}`), close() {} }) as DecodedFrame, { image: async () => ({ width: 4, height: 4 }) });
+    const exportLog: string[] = [];
+    sink = exportLog;
+    await renderVideo(p, target(5), frameAt as never, async () => {}, new AbortController().signal, undefined, (w, h) => ({ width: w, height: h, getContext: () => mk(exportLog, 'main') }) as unknown as OffscreenCanvas);
+    const previewLog: string[] = [];
+    sink = previewLog;
+    const scene = buildRenderScene(p);
+    for (let i = 0; i < 5; i++) await drawFrame(mk(previewLog, 'main') as unknown as CanvasRenderingContext2D, scene, i * F, { width: 2, height: 2 }, { frame: async (a) => frameAt(a), image: async () => ({ width: 4, height: 4 }) });
+    expect(exportLog.some((l) => l.startsWith('main filter blur('))).toBe(true);
+    expect(exportLog.some((l) => l.startsWith('layer '))).toBe(true);
     expect(exportLog).toEqual(previewLog);
   });
 });

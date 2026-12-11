@@ -1,7 +1,11 @@
 // The 2D compositor: draws every node active at a time, bottom to top, with transform and opacity (A-E6-3). Preview and export both call it. Ported in shape from opencut-classic (pinned cf5e79e9) services/renderer/canvas-renderer.ts and text-node.ts renderTextToContext (save, transform, alpha, draw, restore).
+// Effects, effect layers and the background (E7-T02b, A-E7-5, A-E7-6) follow opencut-classic compositor/frame-descriptor.ts and scene-builder.ts on the canvas path.
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import type { DecodedFrame } from '../playback/decoder';
+import { canvasFilter, blurSigma } from '../effects/passes';
 import { containRect, nodeMatrix, stageScale, type Stage } from './geometry';
+import { BackgroundNode } from './nodes/background-node';
+import { EffectLayerNode } from './nodes/effect-layer-node';
 import { ImageNode } from './nodes/image-node';
 import type { AnyBaseNode } from './nodes/base-node';
 import { GraphicNode } from './nodes/graphic-node';
@@ -28,24 +32,105 @@ type Source =
   | { kind: 'canvas'; canvas: OffscreenCanvas; size: number }
   | { kind: 'text'; node: TextNode };
 
-/** Clear `ctx`, then draw every active node bottom to top. Resolves the element ids drawn. Decoded frames are closed also when drawing throws. */
+/** A stage-size scratch canvas for effect passes. */
+export interface LayerCanvas {
+  width: number;
+  height: number;
+  getContext(kind: '2d'): CanvasRenderingContext2D | null;
+}
+export interface DrawOptions {
+  /** Default `new OffscreenCanvas(w, h)`. Layers are reused across frames per stage size. */
+  createLayer?: (width: number, height: number) => LayerCanvas;
+}
+
+const layerCache = new WeakMap<(w: number, h: number) => LayerCanvas, Map<string, LayerCanvas[]>>();
+const defaultCreateLayer = (w: number, h: number): LayerCanvas => new OffscreenCanvas(w, h) as unknown as LayerCanvas;
+
+function layerContext(layer: LayerCanvas): CanvasRenderingContext2D {
+  const c = layer.getContext('2d');
+  if (c === null) throw new Error('no 2d context for the effect layer');
+  return c;
+}
+
+/** Draw `layer` onto `ctx` through `filter`, at identity and full opacity, then reset the filter. */
+function drawFiltered(ctx: CanvasRenderingContext2D, layer: LayerCanvas, filter: string): void {
+  ctx.save();
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.filter = filter;
+    ctx.drawImage(layer as unknown as CanvasImageSource, 0, 0);
+    ctx.filter = 'none';
+  } finally {
+    ctx.restore();
+  }
+}
+
+/** Clear `ctx`, then draw every active node bottom to top. Resolves the element ids drawn (background nodes are not listed). Decoded frames are closed also when drawing throws. */
 export async function drawFrame(
   ctx: CanvasRenderingContext2D,
   root: AnyBaseNode,
   time: number,
   stage: Stage,
   sources: RenderSources,
+  options: DrawOptions = {},
 ): Promise<{ drawn: string[] }> {
   const nodes = resolveFrame(root, time);
   const loaded: Array<Source | null> = [];
+  const frames = new Map<string, Promise<DecodedFrame | null>>(); // one decode per asset and time
+  const opened: Array<Promise<DecodedFrame | null>> = [];
+  const images = new Map<string, Promise<ImageBitmapLike | null>>();
+  const getFrame = (assetId: string, localTime: number) => {
+    const key = `${assetId}@${localTime}`;
+    let p = frames.get(key);
+    if (p === undefined) {
+      p = sources.frame(assetId, localTime);
+      frames.set(key, p);
+      opened.push(p);
+    }
+    return p;
+  };
+  const getImage = (assetId: string) => {
+    let p = images.get(assetId);
+    if (p === undefined) {
+      p = sources.image(assetId);
+      images.set(assetId, p);
+    }
+    return p;
+  };
+  const createLayer = options.createLayer ?? defaultCreateLayer;
+  const layers: LayerCanvas[] = [];
+  const takeLayer = (): CanvasRenderingContext2D => {
+    let bySize = layerCache.get(createLayer);
+    if (bySize === undefined) layerCache.set(createLayer, (bySize = new Map()));
+    const key = `${stage.width}x${stage.height}`;
+    const pool = bySize.get(key) ?? [];
+    bySize.set(key, pool);
+    const layer = pool[layers.length] ?? (pool[layers.length] = createLayer(stage.width, stage.height));
+    layers.push(layer);
+    const lc = layerContext(layer);
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.clearRect(0, 0, stage.width, stage.height);
+    return lc;
+  };
   try {
     for (const node of nodes) {
       const localTime = node.resolved?.localTime ?? 0;
-      if (node instanceof VideoNode) {
-        const frame = await sources.frame(node.params.assetId, localTime);
+      if (node instanceof BackgroundNode) {
+        const p = node.params;
+        if (p.kind === 'color') loaded.push(null);
+        else if (p.source === 'video') {
+          const frame = await getFrame(p.assetId, localTime);
+          loaded.push(frame === null ? null : { kind: 'frame', frame });
+        } else {
+          const bitmap = await getImage(p.assetId);
+          loaded.push(bitmap === null ? null : { kind: 'image', bitmap });
+        }
+      } else if (node instanceof VideoNode) {
+        const frame = await getFrame(node.params.assetId, localTime);
         loaded.push(frame === null ? null : { kind: 'frame', frame });
       } else if (node instanceof ImageNode) {
-        const bitmap = await sources.image(node.params.assetId);
+        const bitmap = await getImage(node.params.assetId);
         loaded.push(bitmap === null ? null : { kind: 'image', bitmap });
       } else if (node instanceof GraphicNode) loaded.push({ kind: 'canvas', canvas: node.getSource(), size: DEFAULT_GRAPHIC_SOURCE_SIZE });
       else if (node instanceof StickerNode) {
@@ -56,12 +141,10 @@ export async function drawFrame(
     }
     ctx.clearRect(0, 0, stage.width, stage.height);
     const drawn: string[] = [];
-    nodes.forEach((node, i) => {
-      const src = loaded[i];
-      if (src == null) return;
+
+    const drawNode = (target: CanvasRenderingContext2D, node: (typeof nodes)[number], src: Source): void => {
       if (src.kind === 'text') {
-        renderTextToContext(src.node, ctx, stage);
-        drawn.push(node.params.elementId);
+        renderTextToContext(src.node, target, stage);
         return;
       }
       const box =
@@ -74,20 +157,84 @@ export async function drawFrame(
               stage.height,
             );
       const m = nodeMatrix(node.params.transform, stage);
+      target.save();
+      try {
+        target.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        target.globalAlpha = node.params.opacity;
+        if (src.kind === 'frame') src.frame.draw(target, -box.width / 2, -box.height / 2, box.width, box.height);
+        else if (src.kind === 'canvas') target.drawImage(src.canvas, -box.width / 2, -box.height / 2, box.width, box.height);
+        else target.drawImage(src.bitmap as unknown as CanvasImageSource, -box.width / 2, -box.height / 2, box.width, box.height);
+      } finally {
+        target.restore();
+      }
+    };
+
+    const drawBackground = (node: BackgroundNode, src: Source | null): void => {
+      const p = node.params;
+      if (p.kind === 'color') {
+        ctx.save();
+        try {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(0, 0, stage.width, stage.height);
+        } finally {
+          ctx.restore();
+        }
+        return;
+      }
+      if (src === null || (src.kind !== 'frame' && src.kind !== 'image')) return;
+      const w = src.kind === 'frame' ? src.frame.width : src.bitmap.width;
+      const h = src.kind === 'frame' ? src.frame.height : src.bitmap.height;
+      const k = Math.max(stage.width / w, stage.height / h); // cover
+      const bw = w * k;
+      const bh = h * k;
       ctx.save();
       try {
-        ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-        ctx.globalAlpha = node.params.opacity;
-        if (src.kind === 'frame') src.frame.draw(ctx, -box.width / 2, -box.height / 2, box.width, box.height);
-        else if (src.kind === 'canvas') ctx.drawImage(src.canvas, -box.width / 2, -box.height / 2, box.width, box.height);
-        else ctx.drawImage(src.bitmap as unknown as CanvasImageSource, -box.width / 2, -box.height / 2, box.width, box.height);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.filter = `blur(${Math.round(blurSigma(p.intensity, stage.height) * 1000) / 1000}px)`;
+        if (src.kind === 'frame') src.frame.draw(ctx, (stage.width - bw) / 2, (stage.height - bh) / 2, bw, bh);
+        else ctx.drawImage(src.bitmap as unknown as CanvasImageSource, (stage.width - bw) / 2, (stage.height - bh) / 2, bw, bh);
+        ctx.filter = 'none';
       } finally {
         ctx.restore();
       }
+    };
+
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i]!;
+      const src = loaded[i] ?? null;
+      layers.length = 0;
+      if (node instanceof BackgroundNode) {
+        drawBackground(node, src);
+        continue;
+      }
+      if (node instanceof EffectLayerNode) {
+        const filter = canvasFilter([{ id: node.params.elementId, type: node.params.effectType, params: node.params.params, enabled: true }], stage.height);
+        const lc = takeLayer();
+        lc.drawImage(ctx.canvas as unknown as CanvasImageSource, 0, 0);
+        ctx.clearRect(0, 0, stage.width, stage.height);
+        drawFiltered(ctx, layers[0]!, filter);
+        drawn.push(node.params.elementId);
+        continue;
+      }
+      if (src === null) continue;
+      const filter = canvasFilter(node.params.effects, stage.height);
+      if (filter === 'none') drawNode(ctx, node, src);
+      else {
+        const lc = takeLayer();
+        drawNode(lc, node, src);
+        drawFiltered(ctx, layers[0]!, filter);
+      }
       drawn.push(node.params.elementId);
-    });
+    }
     return { drawn };
   } finally {
-    for (const src of loaded) if (src?.kind === 'frame') src.frame.close();
+    for (const p of opened) {
+      try {
+        (await p)?.close();
+      } catch {
+        // a failed decode has nothing to close
+      }
+    }
   }
 }

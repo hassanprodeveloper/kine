@@ -1,6 +1,6 @@
-// Ported from opencut-classic (pinned cf5e79e9) apps/web/src/services/renderer/nodes/visual-node.ts, cut to timing, transform and opacity (Kine name startTime for timeOffset; retime, effects, masks, blend and animations dropped, E5/E7).
+// Ported from opencut-classic (pinned cf5e79e9) apps/web/src/services/renderer/nodes/visual-node.ts, cut to timing, transform, opacity and effects (Kine name startTime for timeOffset; retime, masks, blend and animations dropped, E5/E7).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
-import type { EditorTransform } from '@kine/schema';
+import type { EditorEffect, EditorTransform } from '@kine/schema';
 import { BaseNode } from './base-node';
 
 export interface VisualNodeParams {
@@ -10,6 +10,8 @@ export interface VisualNodeParams {
   trimStart: number;
   transform: EditorTransform;
   opacity: number;
+  /** Absent reads as none (E7-T02b). */
+  effects?: EditorEffect[];
   elementId: string;
   trackId: string;
 }
