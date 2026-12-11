@@ -96,6 +96,15 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `components/editor/panels/properties/components/keyframe-toggle.tsx` | `apps/desktop/src/renderer/editor/panels/properties/KeyframeToggle.tsx` | E7-T04b | press rule (a key at the playhead frame) and add/remove behaviour; UI is a kit icon `ToggleButton`; commands in `animation/commands.ts` |
 | `timeline/controllers/keyframe-drag-controller.ts` | `apps/desktop/src/renderer/editor/timeline/keyframe-drag.ts` | E7-T04b | the pure part: pointer delta to a frame-snapped, clamped time that snaps to the playhead; the controller class and the curve handles dropped |
 | keyframe markers of `timeline/components/timeline-element.tsx` | `apps/desktop/src/renderer/editor/timeline/Keyframes.tsx` | E7-T04b | one diamond per key time, keys of all paths merged; select, move, delete and key navigation rebuilt over the Kine store |
+| `transcription/{caption,caption-defaults,types}.ts` | `apps/desktop/src/renderer/editor/captions/chunk.ts` | E8-T02a | same algorithm; positional args; seconds in and out |
+| `subtitles/types.ts` | `.../captions/subtitles/types.ts` | E8-T02a | imports re-pointed to `RE/render/text`; colour is `#rrggbb` |
+| `subtitles/srt.ts` | `.../captions/subtitles/srt.ts` | E8-T02a | unchanged behaviour |
+| `subtitles/parse.ts` | `.../captions/subtitles/parse.ts` | E8-T02a | unchanged behaviour |
+| `subtitles/ass.ts` | `.../captions/subtitles/ass.ts` | E8-T02a | colours always `#rrggbb` (no alpha); one "Ignored ASS style field: <name>" warning per field (borderstyle, outline, shadow, angle, scalex, scaley) replaces the single generic warning |
+| `subtitles/build-subtitle-text-element.ts` | `.../captions/build.ts` | E8-T02a | measures with `RE/render/text` on the 1080 reference stage; emits a Kine `text` element; frame-snapped ticks |
+| `subtitles/insert.ts` | `.../captions/insert.ts` | E8-T02a | pure `apply` over the editor project; overlap push and one-frame skip are Kine's |
+| `subtitles/components/assets-view.tsx` | `.../panels/Captions.tsx` | E8-T02b | generate and import flow and messages only; kit controls replace the markup; no toast, the messages are `role="alert"`/`status` lines |
+| none | `.../captions/map.ts`, `.../captions/style.ts` | E8-T02a | new (A-E8-5, A-E8-6) |
 | `services/transcription/worker.ts` | `packages/core/src/transcribe/worker.ts` | E8-T01c | rewritten for `worker_threads`: local model dir only, `allowRemoteModels=false`, chunk mapping and 30 s / 5 s chunking per research; upstream file not fetched (A-E8-T01c-4) |
 | `transcription/languages.ts` | `apps/desktop/src/renderer/editor/captions/run.ts` | E8-T01d | language names only (auto-detect plus the ten codes of the schema); the list lives in `@kine/schema` |
 | `transcription/diagnostics.ts` | `apps/desktop/src/renderer/editor/captions/run.ts` | E8-T01d | the "No audio detected…" text only (`NO_AUDIO_TEXT`); upstream file not fetched, text from the card (A-E3-17) |

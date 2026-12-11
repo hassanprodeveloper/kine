@@ -290,3 +290,12 @@
 .creditValue {
   overflow-wrap: anywhere;
 }
+
+/* E8-T02b: the Captions tab holds several groups; the transcript and caption lists keep their height and the tab scrolls. */
+.scroll > .list.list {
+  flex: 0 0 auto;
+}
+
+.row .captionText {
+  gap: var(--spacing-1);
+}

@@ -43,6 +43,12 @@ describe('planEditorExport', () => {
     expect(p.path).toBe('render');
     expect(p.reasons).toEqual(['overlay', 'text']);
   });
+  it('a captioned project renders, with reason text (E8-T02b)', () => {
+    const caption = (n: number, startTime: number): EditorElement => ({ ...txt(`caption-${n}`, startTime, 5 * F), name: `Caption ${n}`, origin: 'user' });
+    const p = planEditorExport(doc(three(), { overlay: [track('captions', [caption(1, 0), caption(2, 5 * F)], { name: 'Captions' })] }), 24);
+    expect(p.path).toBe('render');
+    expect(p.reasons).toContain('text');
+  });
   it('hidden overlay element or hidden track stays fast', () => {
     expect(planEditorExport(doc(three(), { overlay: [track('o', [txt('t', 0, 5 * F, true)])] }), 24).path).toBe('fast');
     expect(planEditorExport(doc(three(), { overlay: [track('o', [txt('t', 0, 5 * F)], { hidden: true })] }), 24).path).toBe('fast');

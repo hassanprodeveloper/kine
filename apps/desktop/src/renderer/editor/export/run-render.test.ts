@@ -6,6 +6,7 @@ import { drawFrame } from '../render/draw';
 import { buildRenderScene } from '../render/scene';
 import { runEditorRender } from './run-render';
 import { renderVideo } from './video';
+import { buildCaptionElement, referenceStage } from '../captions/build';
 
 const F = 5000;
 const FPS = 24;
@@ -199,5 +200,55 @@ describe('export and preview share drawFrame', () => {
     expect(exportLog.some((l) => l.startsWith('main filter blur('))).toBe(true);
     expect(exportLog.some((l) => l.startsWith('layer '))).toBe(true);
     expect(exportLog).toEqual(previewLog);
+  });
+});
+
+describe('captions are burned into the export (E8-T02b, row headline "export shows captions")', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** A context that logs every call and property write; measureText is 10 px per character. */
+  const mk = (log: string[]) => {
+    const fmt = (a: unknown[]) => a.map((v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : typeof v === 'object' ? '[obj]' : String(v))).join(',');
+    const t: Record<string, unknown> = {};
+    return new Proxy(t, {
+      get(o, key: string) {
+        if (key in o) return o[key];
+        if (key === 'measureText') return (s: string) => ({ width: s.length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (key === 'getImageData') return () => ({ data: new Uint8ClampedArray(2 * 2 * 4) });
+        return (...a: unknown[]) => void log.push(`${key}(${fmt(a)})`);
+      },
+      set(o, key: string, v) {
+        o[key] = v;
+        log.push(`${key}=${fmt([v])}`);
+        return true;
+      },
+      has: (o, key: string) => key !== 'letterSpacing' && key in o,
+    }) as unknown as CanvasRenderingContext2D;
+  };
+  const frames = (log: string[]): string[][] => {
+    const out: string[][] = [];
+    for (const l of log) {
+      if (l.startsWith('clearRect(')) out.push([]);
+      out[out.length - 1]?.push(l);
+    }
+    return out;
+  };
+
+  it('draws "Hello there" for an export frame at 1.0 s and not at 2.0 s, the same log as the preview path', async () => {
+    vi.stubGlobal('OffscreenCanvas', class { getContext() { return mk([]); } });
+    const p = emptyEditorProject();
+    const el = buildCaptionElement({ n: 1, cue: { text: 'Hello there', startTime: 0.5, duration: 1 }, stage: referenceStage(16 / 9), fps: FPS });
+    p.tracks.overlay = [{ id: 'o', name: 'Captions', muted: false, hidden: false, elements: [el] }];
+    const stage = { width: 2, height: 2 };
+    const exportLog: string[] = [];
+    const frameAt = Object.assign(async () => null as never, { image: async () => ({ width: 1, height: 1 }) });
+    await renderVideo(p, target(50), frameAt as never, async () => {}, new AbortController().signal, undefined, (w, h) => ({ width: w, height: h, getContext: () => mk(exportLog) }) as unknown as OffscreenCanvas);
+    const exported = frames(exportLog);
+    expect(exported[24]!.some((l) => l.startsWith('fillText(Hello there'))).toBe(true);
+    expect(exported[48]!.some((l) => l.startsWith('fillText('))).toBe(false);
+    const previewLog: string[] = [];
+    await drawFrame(mk(previewLog), buildRenderScene(p), 24 * F, stage, { frame: async () => null as never, image: async () => ({ width: 1, height: 1 }) as never });
+    // Export then lays the opaque black backing under the frame (video has no alpha); everything drawFrame draws is the same.
+    expect(exported[24]!.slice(0, previewLog.length)).toEqual(previewLog);
+    expect(exported[24]!.slice(previewLog.length)).toEqual(['globalCompositeOperation=destination-over', 'fillStyle=black', 'fillRect(0,0,2,2)', 'globalCompositeOperation=source-over']);
   });
 });

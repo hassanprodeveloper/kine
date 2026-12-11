@@ -3,7 +3,8 @@
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import { buildDefaultMask } from '../../editor/masks';
 import { hexColor } from '../../editor/render/graphics/params';
-import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
+import { emptyEditorProject, snapToFrame, TICKS_PER_SECOND } from '@kine/schema';
+import { resolveCaptionStyle } from '../../editor/captions/build';
 import type { CatalogModelsResult, EditorProject, EditorWaveform, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
@@ -626,6 +627,33 @@ function editorOverlaysSeed(base: LiveSeed): LiveSeed {
       ],
     },
   ];
+  return { ...base, editorAssembled: project };
+}
+
+/**
+ * E8-T02b: `editor-film` plus the overlay track "Captions" with `caption-1` "Hello there," (0.2–0.9 s) and `caption-2` "welcome to the film." (0.9–1.6 s)
+ * in the E8-T02a default style, at the bottom of the 1080 p reference stage (y 451: 54 px margin, one 70 px line). Written out, not laid out: the seed loads without a canvas.
+ */
+function editorCaptionedSeed(base: LiveSeed): LiveSeed {
+  const project = structuredClone(base.editorAssembled);
+  if (project === undefined) throw new Error('live seed: editor-captioned needs the assembled project');
+  const at = (s: number) => snapToFrame(Math.round(s * TICKS_PER_SECOND), 24);
+  const caption = (n: number, content: string, from: number, to: number) => ({
+    type: 'text' as const,
+    id: `caption-${n}`,
+    name: `Caption ${n}`,
+    startTime: at(from),
+    duration: at(to) - at(from),
+    trimStart: 0,
+    trimEnd: 0,
+    hidden: false,
+    origin: 'user' as const,
+    content,
+    style: resolveCaptionStyle(),
+    transform: { x: 0, y: 451, scaleX: 1, scaleY: 1, rotate: 0 },
+    opacity: 1,
+  });
+  project.tracks.overlay = [{ id: 'captions-1', name: 'Captions', muted: false, hidden: false, elements: [caption(1, 'Hello there,', 0.2, 0.9), caption(2, 'welcome to the film.', 0.9, 1.6)] }];
   return { ...base, editorAssembled: project };
 }
 
@@ -1350,6 +1378,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-effects': editorEffectsSeed(editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))))),
   // E8-T01d: `editor-film` with the Small transcription model ready.
   'editor-captions': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), transcribeModels: { 'whisper-small': 'ready' } },
+  // E8-T02b: `editor-film` with two captions on a "Captions" track.
+  'editor-captioned': editorCaptionedSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },

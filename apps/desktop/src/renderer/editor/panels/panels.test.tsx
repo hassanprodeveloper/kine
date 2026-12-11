@@ -9,8 +9,11 @@ import { extractAudioCommand } from '../audio/extract';
 import { getKine } from '../../kine';
 import MediaPanel from './MediaPanel';
 import PropertiesPanel, { shotTake } from './PropertiesPanel';
+import { buildCaptionElement, referenceStage } from '../captions/build';
+import { setTranscripts } from '../captions/state';
 import { hexColor, WHITE } from '../render/graphics/params';
 const GREEN = hexColor(0x00ff00);
+const YELLOW = hexColor(0xffff00);
 
 vi.mock('../../kine', () => ({ getKine: vi.fn() }));
 afterEach(cleanup);
@@ -430,5 +433,61 @@ describe('Sounds tab (E5-T05b)', () => {
     expect(mmss(2000)).toBe('0:02');
     expect(licenceLabel('cc0')).toBe('CC0');
     expect(licenceLabel('cc-by')).toBe('CC BY');
+  });
+});
+
+describe('Captions tab: generate, edit, style (E8-T02b)', () => {
+  const models = { defaultModelId: 'whisper-small', models: [{ id: 'whisper-small', name: 'Small', description: '', totalBytes: 1, state: 'ready', receivedBytes: 0 }] };
+  const stub = () => vi.mocked(getKine).mockReturnValue({ query: vi.fn(() => Promise.resolve(models)), command: vi.fn(), subscribe: vi.fn(() => () => undefined) } as never);
+  function withCaptions() {
+    class FakeCanvas { getContext() { return { save() {}, restore() {}, font: '', textBaseline: '', measureText: (t: string) => ({ width: t.length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }) }; } }
+    vi.stubGlobal('OffscreenCanvas', FakeCanvas);
+    const { store, ui } = setup();
+    const p = store.getState().project;
+    p.tracks.overlay = [{ id: 'cap', name: 'Captions', muted: false, hidden: false, elements: [1, 2].map((n) => buildCaptionElement({ n, cue: { text: `Line ${n}`, startTime: n, duration: 1 }, stage: referenceStage(16 / 9), fps: 24 })) }];
+    store.setState({ project: { ...p } });
+    return { store, ui };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Add captions is disabled without a transcript and adds no track', async () => {
+    stub();
+    const { store, ui } = setup();
+    setTranscripts('p1', []);
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Captions' }));
+    const add = await screen.findByRole('button', { name: 'Add captions' });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(store.getState().project.tracks.overlay).toHaveLength(0);
+  });
+
+  it('lists the captions, selecting a row selects and seeks, and the text field commits one command', async () => {
+    stub();
+    const { store, ui } = withCaptions();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Captions' }));
+    const grid = await screen.findByRole('grid', { name: 'Captions' });
+    expect(within(grid).getAllByRole('row')).toHaveLength(2);
+    fireEvent.click(within(grid).getAllByRole('row')[1]!);
+    expect(store.getState().selectedId).toBe('caption-2');
+    expect(store.getState().currentTime).toBe(store.getState().project.tracks.overlay[0]!.elements[1]!.startTime);
+    const field = screen.getByRole('textbox', { name: 'Caption 1 text' });
+    fireEvent.change(field, { target: { value: 'Edited' } });
+    fireEvent.blur(field);
+    expect((store.getState().project.tracks.overlay[0]!.elements[0] as { content: string }).content).toBe('Edited');
+  });
+
+  it('Caption style: a valid colour restyles every caption in one undo step', async () => {
+    stub();
+    const { store, ui } = withCaptions();
+    render(ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Captions' }));
+    const colour = await screen.findByRole('textbox', { name: 'Colour' });
+    fireEvent.change(colour, { target: { value: YELLOW } });
+    fireEvent.blur(colour);
+    const colours = () => store.getState().project.tracks.overlay[0]!.elements.map((e) => (e as { style: { color: string } }).style.color);
+    expect(colours()).toEqual([YELLOW, YELLOW]);
+    act(() => store.getState().undo());
+    expect(colours()).toEqual([WHITE, WHITE]);
   });
 });
