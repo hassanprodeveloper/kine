@@ -183,7 +183,7 @@
   flex: none;
   box-sizing: border-box;
   height: var(--spacing-5);
-  padding: 0 var(--spacing-1);
+  padding: 0 var(--spacing-2); /* clear of the 8 px trim handles */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -240,4 +240,37 @@
   width: 1px;
   background: var(--brand-mark);
   pointer-events: none;
+}
+
+/* Trim handles (E3-T03b, A-E3-11): 8 px (--spacing-2) inside the clip edges, shown on hover, focus and the selected clip. */
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: var(--spacing-2);
+  background: var(--brand);
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: none;
+}
+
+.handle[data-side='left'] {
+  left: 0;
+}
+
+.handle[data-side='right'] {
+  right: 0;
+}
+
+.clip:hover .handle,
+.clip[aria-pressed='true'] .handle,
+.handle:focus-visible {
+  opacity: 1;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

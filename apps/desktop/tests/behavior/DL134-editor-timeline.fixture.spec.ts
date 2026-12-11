@@ -81,6 +81,10 @@ test('Tab reaches the zoom controls, then the track area, then the clips', async
   await expect(timeline.getByRole('button', { name: 'Fit' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(timeline.getByRole('button', { name: 'Snapping' })).toBeFocused();
+  for (const name of ['Split at playhead', 'Ripple']) {
+    await page.keyboard.press('Tab');
+    await expect(timeline.getByRole('button', { name })).toBeFocused(); // Delete is disabled without a selection and skipped
+  }
   await page.keyboard.press('Tab');
   await expect(timeline.getByRole('group', { name: 'Timeline tracks' })).toBeFocused();
   await page.keyboard.press('Tab');

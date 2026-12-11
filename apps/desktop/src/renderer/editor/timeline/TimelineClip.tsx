@@ -4,6 +4,8 @@ import type { EditorElement } from '@kine/schema';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Text } from '../../ui/kit';
 import type { ElementInteraction } from './element-interaction';
+import type { ResizeInteraction } from './resize-interaction';
+import { TrimHandle } from './TrimHandle';
 import { loadThumbnails } from '../media/thumbnails';
 import { posterUrl } from '../media/url';
 import styles from './Timeline.module.css';
@@ -28,6 +30,8 @@ export interface TimelineClipProps {
   interaction: ElementInteraction;
   /** The preview translate while this clip is dragged, in px. */
   drag: { x: number; y: number } | null;
+  resize: ResizeInteraction;
+  onNudgeEdge(side: 'left' | 'right', frames: number): void;
 }
 
 function Filmstrip({ element, projectId, width }: { element: EditorElement; projectId: string; width: number }) {
@@ -67,7 +71,7 @@ function Filmstrip({ element, projectId, width }: { element: EditorElement; proj
   );
 }
 
-export function TimelineClip({ element, projectId, left, width, scene, selected, onSelect, interaction, drag }: TimelineClipProps) {
+export function TimelineClip({ element, projectId, left, width, scene, selected, onSelect, interaction, drag, resize, onNudgeEdge }: TimelineClipProps) {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -81,6 +85,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       aria-pressed={selected}
       aria-label={scene === null ? element.name : `${element.name}, ${scene}`}
       data-start={element.startTime}
+      data-duration={element.duration}
       data-dragging={drag === null ? undefined : ''}
       className={styles.clip}
       style={drag === null ? { left, width } : { left, width, transform: `translate(${drag.x}px, ${drag.y}px)` }}
@@ -96,6 +101,8 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
     >
       <Text className={styles.clipName}>{element.name}</Text>
       <Filmstrip element={element} projectId={projectId} width={width} />
+      <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
+      <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />
     </div>
   );
 }

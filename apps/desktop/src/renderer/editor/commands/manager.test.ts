@@ -2,6 +2,8 @@ import { EditorProjectSchema, type EditorProject } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import { int, pickOf, prng, randomProject } from './gen.test-util';
 import { batchCommand, createCommandManager } from './manager';
+import { emptyEditorProject } from '@kine/schema';
+import { deleteCommand } from '../timeline/ops/delete';
 import type { Command, EditContext } from './types';
 
 const ctx = (selectedIds: string[] = []): EditContext => ({ fps: 24, currentTime: 0, selectedIds });
@@ -148,5 +150,35 @@ describe('command manager (E3-T01b, A-E3-2)', () => {
     set(m.undo());
     expect(get().tracks.main.elements.find((e) => e.id === b!.id)!.startTime).toBe(b!.startTime + 7000);
     expect(get().tracks.main.elements.find((e) => e.id === a!.id)!.startTime).toBe(a!.startTime);
+  });
+});
+
+describe('ripple mode (E3-T03b, A-E3-9)', () => {
+  const clip = (id: string, startTime: number) => ({ type: 'video' as const, id, name: id, startTime, duration: 50000, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto' as const, assetId: `a-${id}`, source: null });
+  const film = (): EditorProject => {
+    const p = emptyEditorProject();
+    p.tracks.main.elements = [clip('c1', 0), clip('c2', 50000), clip('c3', 100000)];
+    return p;
+  };
+  const starts = (p: EditorProject) => p.tracks.main.elements.map((e) => `${e.id}@${e.startTime}`);
+  it('delete with ripple closes the gap in one entry; undo restores both', () => {
+    let project = film();
+    const m = createCommandManager(() => project);
+    m.rippleEnabled = true;
+    const a = m.execute(deleteCommand(), ctx(['c2']));
+    expect(a).not.toBe(false);
+    project = (a as { project: EditorProject }).project;
+    expect(starts(project)).toEqual(['c1@0', 'c3@50000']);
+    expect(project.tracks.main.elements[1]!.origin).toBe('auto');
+    project = m.undo()!.project;
+    expect(starts(project)).toEqual(['c1@0', 'c2@50000', 'c3@100000']);
+    project = m.redo()!.project;
+    expect(starts(project)).toEqual(['c1@0', 'c3@50000']);
+  });
+  it('ripple off leaves the gap', () => {
+    let project = film();
+    const m = createCommandManager(() => project);
+    project = (m.execute(deleteCommand(), ctx(['c2'])) as { project: EditorProject }).project;
+    expect(starts(project)).toEqual(['c1@0', 'c3@100000']);
   });
 });

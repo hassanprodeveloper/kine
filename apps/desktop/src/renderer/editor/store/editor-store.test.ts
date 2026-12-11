@@ -131,6 +131,23 @@ describe('editor store selection (E3-T02b, A-E3-6)', () => {
     s.getState().setSnapping(false);
     expect(s.getState().snapping).toBe(false);
   });
+  it('ripple defaults off; split, delete and trim run as undoable commands', async () => {
+    const s = await ready();
+    expect(s.getState().ripple).toBe(false);
+    s.getState().select('c2');
+    s.getState().seek(60000);
+    s.getState().split('both');
+    expect(clipCount(s.getState().project)).toBe(4);
+    s.getState().undo();
+    expect(clipCount(s.getState().project)).toBe(3);
+    s.getState().trim(['c2'], 'right', -10000);
+    expect(s.getState().project.tracks.main.elements.find((e) => e.id === 'c2')!.duration).toBe(40000);
+    s.getState().setRipple(true);
+    expect(s.getState().ripple).toBe(true);
+    s.getState().select('c1');
+    s.getState().deleteSelected();
+    expect(s.getState().project.tracks.main.elements.map((e) => e.startTime)).toEqual([0, 50000]);
+  });
   it('execute passes the whole selection to the command', async () => {
     const s = await ready();
     let seen: readonly string[] = [];

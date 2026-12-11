@@ -1,18 +1,20 @@
 // Timeline panel (E1-T03, DL-134 (2), (4)): the assembled film, read-only. Ruler with timecodes and scene flags, the main track with
 // clip blocks, the playhead, zoom (slider, Fit, keys) and horizontal scroll. Editing is E3. Logic ported in this folder; parts are kit and tokens.
-import { Magnet, Maximize2 } from 'lucide-react';
+import { ArrowLeftToLine, Magnet, Maximize2, Scissors, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { kineStore } from '../../store';
 import { IconButton, Slider, Text, ToggleButton } from '../../ui/kit';
 import { ICON } from '../../ui/icon';
 import { useEditor, useEditorStore } from '../store/context';
-import { clipCount, projectDuration, sceneOf } from '../store/selectors';
+import { allElements, clipCount, projectDuration, sceneOf } from '../store/selectors';
 import styles from './Timeline.module.css';
 import { Placeholder } from './Placeholder';
 import { ElementInteraction, type DragPreview } from './element-interaction';
+import { ResizeInteraction, type ResizePreview } from './resize-interaction';
 import { nudgeCommand } from './ops/move';
 import { displayTracks } from './placement/resolve';
+import { ticksPerFrame } from '@kine/schema';
 import { SnapLine } from './SnapLine';
 import { TimelineClip } from './TimelineClip';
 import { TimelinePlayhead } from './TimelinePlayhead';
@@ -31,6 +33,7 @@ export default function TimelinePanel() {
   const currentTime = useEditor((s) => s.currentTime);
   const selectedIds = useEditor((s) => s.selectedIds);
   const snapping = useEditor((s) => s.snapping);
+  const ripple = useEditor((s) => s.ripple);
   const select = useEditor((s) => s.select);
   const store = useEditorStore();
   const seek = useEditor((s) => s.seek);
@@ -124,19 +127,45 @@ export default function TimelinePanel() {
       }),
     [store]
   );
+  const [resizePreview, setResizePreview] = useState<ResizePreview | null>(null);
+  const resize = useMemo(
+    () =>
+      new ResizeInteraction({
+        project: () => store.getState().project,
+        fps: () => store.getState().fps,
+        zoom: () => live.current.zoom,
+        playhead: () => store.getState().currentTime,
+        snapping: () => store.getState().snapping,
+        selectedIds: () => store.getState().selectedIds,
+        select: (id) => store.getState().select(id),
+        trim: (ids, side, delta) => store.getState().trim(ids, side, delta),
+        preview: setResizePreview,
+      }),
+    [store]
+  );
+  const onNudgeEdge = (id: string) => (side: 'left' | 'right', frames: number) => {
+    const { selectedIds: sel, fps: f } = store.getState();
+    store.getState().trim(sel.includes(id) ? sel : [id], side, frames * ticksPerFrame(f));
+  };
   // Escape during a drag cancels it before the screen's own Escape (clear selection) sees the key.
-  const dragging = preview !== null;
+  const dragging = preview !== null || resizePreview !== null;
   useEffect(() => {
     if (!dragging) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       interaction.cancel();
+      resize.cancel();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [dragging, interaction]);
+  }, [dragging, interaction, resize]);
 
+  /** The deleted clip held the focus; keep the keys (undo) working by moving it to the track area. */
+  const deleteAndRefocus = () => {
+    store.getState().deleteSelected();
+    scrollRef.current?.focus();
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       if (selectedIds.length === 0) return;
@@ -150,7 +179,14 @@ export default function TimelinePanel() {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'n' || e.key === 'N') store.getState().setSnapping(!store.getState().snapping);
+    const st = store.getState();
+    const k = e.key.toLowerCase();
+    if (k === 'n') st.setSnapping(!st.snapping);
+    else if (k === 's') st.split('both');
+    else if (k === 'q') st.split('right');
+    else if (k === 'w') st.split('left');
+    else if (k === 'r') st.setRipple(!st.ripple);
+    else if (e.key === 'Backspace' || e.key === 'Delete') deleteAndRefocus();
     else if (e.key === '=' || e.key === '+') applyZoom(zoomIn(zoom, fit));
     else if (e.key === '-') applyZoom(zoomOut(zoom, fit));
     else if (e.key === '0') applyZoom(fit);
@@ -158,6 +194,7 @@ export default function TimelinePanel() {
     e.preventDefault();
   };
 
+  const canDelete = selectedIds.some((id) => allElements(project).some((el) => el.id === id && el.type !== 'placeholder'));
   const tracks = displayTracks(project).map((d) => d.track);
   const markers = project.markers;
   const sceneLabel = (id: string): string | null => {
@@ -184,6 +221,11 @@ export default function TimelinePanel() {
         <IconButton icon={Maximize2} aria-label="Fit" onPress={() => applyZoom(fit)} />
         <ToggleButton aria-label="Snapping" variant="quiet" data-icon-only="" isSelected={snapping} onChange={(on) => store.getState().setSnapping(on)}>
           <Magnet size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
+        </ToggleButton>
+        <IconButton icon={Scissors} aria-label="Split at playhead" onPress={() => store.getState().split('both')} />
+        <IconButton icon={Trash2} aria-label="Delete" isDisabled={!canDelete} onPress={deleteAndRefocus} />
+        <ToggleButton aria-label="Ripple" variant="quiet" data-icon-only="" isSelected={ripple} onChange={(on) => store.getState().setRipple(on)}>
+          <ArrowLeftToLine size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
         </ToggleButton>
         <Text className={styles.count}>{`${n} ${n === 1 ? 'clip' : 'clips'}`}</Text>
       </div>
@@ -227,13 +269,14 @@ export default function TimelinePanel() {
                   el.type === 'placeholder' ? (
                     <Placeholder key={el.id} element={el} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedIds.includes(el.id)} onSelect={select} />
                   ) : (
-                  <TimelineClip key={el.id} element={el} projectId={projectId} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedIds.includes(el.id)} onSelect={select} interaction={interaction} drag={preview !== null && preview.ids.includes(el.id) ? { x: preview.offsetX, y: preview.offsetY } : null} />
+                  <TimelineClip key={el.id} element={el} projectId={projectId} left={timeToX(resizePreview?.id === el.id ? resizePreview.startTime : el.startTime, zoom)} width={Math.max(1, timeToX(resizePreview?.id === el.id ? resizePreview.duration : el.duration, zoom))} resize={resize} onNudgeEdge={onNudgeEdge(el.id)} scene={sceneLabel(el.id)} selected={selectedIds.includes(el.id)} onSelect={select} interaction={interaction} drag={preview !== null && preview.ids.includes(el.id) ? { x: preview.offsetX, y: preview.offsetY } : null} />
                   )
                 )}
               </div>
             </div>
           ))}
           {preview !== null && preview.snapTime !== null ? <SnapLine time={preview.snapTime} zoom={zoom} offset={LABELS_COLUMN_WIDTH_PX} /> : null}
+          {resizePreview !== null && resizePreview.snapTime !== null ? <SnapLine time={resizePreview.snapTime} zoom={zoom} offset={LABELS_COLUMN_WIDTH_PX} /> : null}
           <TimelinePlayhead time={currentTime} zoom={zoom} offset={LABELS_COLUMN_WIDTH_PX} />
         </div>
       </div>

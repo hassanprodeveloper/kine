@@ -35,6 +35,13 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `timeline/controllers/{element-interaction,drag-drop}-controller.ts, drag-utils.ts` | `.../timeline/element-interaction.ts` | E3-T02b | reduced to element moves: a pointer session over a host interface (down, move, up, cancel), 4 px threshold, snap through `snapGroupEdges`, one `moveCommand` on up; resize, external drops and ripple dropped |
 | `timeline/components/snap-indicator.tsx` | `.../timeline/SnapLine.tsx` | E3-T02b | Tailwind classes replaced by a token rule (1 px, `--brand-mark`) |
 | `selection/*` | `.../store/editor-store.ts` (`select`, `selectAll`, `selectedIds`) | E3-T02b | state reduced to an id list with replace/toggle; no scopes or hit testing |
+| `commands/timeline/element/split-elements.ts`, `actions/use-editor-actions.ts:221-300` | `.../timeline/ops/split.ts` | E3-T03a | pure `Command`; `<id>-<n>` ids; frame snap; split, split-left, split-right |
+| `commands/timeline/element/delete-elements.ts` | `.../timeline/ops/delete.ts` | E3-T03a | pure `Command`; writes `excluded` for auto clips |
+| `commands/timeline/element/update-elements.ts` | `.../timeline/ops/trim.ts` | E3-T03a | members built from the Kine project |
+| `timeline/group-resize/{types,compute-resize}.ts` | `.../timeline/group-resize/*` | E3-T03a | retime dropped; frame-aligned bounds |
+| `ripple/{shift,diff,apply}.ts` | `.../timeline/ripple/*` | E3-T03a | coverage-based diff over main, overlay and audio |
+| `core/managers/commands.ts` (`applyRippleIfEnabled`) | `.../commands/manager.ts` (`rippleEnabled`) | E3-T03b | ripple runs inside `execute`, before the diff, so it is one history entry; moves and nudges skip it |
+| `timeline/controllers/resize-controller.ts`, `timeline/hooks/use-timeline-resize.ts` | `.../timeline/resize-interaction.ts` | E3-T03b | one dragged edge; the clamp is the trim command run on a copy; snap through the E3-T02a sources; commit one trim on release, cancel on Escape |
 
 ## Paths per slice
 

@@ -5,6 +5,10 @@ import { kineStore } from '../../store';
 import { createCommandManager } from '../commands/manager';
 import { applyPatch, type ProjectPatch } from '../commands/patch';
 import type { Command } from '../commands/types';
+import { deleteCommand } from '../timeline/ops/delete';
+import { splitCommand, type SplitKeep } from '../timeline/ops/split';
+import { trimCommand } from '../timeline/ops/trim';
+import type { ResizeSide } from '../timeline/group-resize/types';
 import { allElements, elementById, projectDuration } from './selectors';
 
 export interface EditorState {
@@ -20,6 +24,8 @@ export interface EditorState {
   selectedIds: string[];
   /** Timeline snapping while dragging; session only (A-E3-7). */
   snapping: boolean;
+  /** Ripple mode: edits close or open gaps (E3-T03b); session only. */
+  ripple: boolean;
   /** Ticks. */
   currentTime: number;
   playing: boolean;
@@ -48,6 +54,12 @@ export interface EditorState {
   /** Every element except placeholders. */
   selectAll(): void;
   setSnapping(on: boolean): void;
+  setRipple(on: boolean): void;
+  /** Splits the selection (or every visible clip) at `currentTime` (E3-T03b). */
+  split(keep: SplitKeep): void;
+  deleteSelected(): void;
+  /** `deltaTime` moves the dragged edge: positive is right. */
+  trim(ids: readonly string[], side: ResizeSide, deltaTime: number): void;
   seek(ticks: number): void;
   setPlaying(playing: boolean): void;
   /** The playback clock writes the time without snapping (E1-T04). */
@@ -150,6 +162,7 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     selectedId: null,
     selectedIds: [],
     snapping: true,
+    ripple: false,
     currentTime: 0,
     playing: false,
     offers: [],
@@ -216,6 +229,15 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
       set({ selectedIds: ids, selectedId: ids[ids.length - 1] ?? null });
     },
     setSnapping: (snapping) => set({ snapping }),
+    setRipple(ripple) {
+      manager.rippleEnabled = ripple;
+      set({ ripple });
+    },
+    split: (keep) => get().execute(splitCommand({ at: get().currentTime, keep })),
+    deleteSelected() {
+      if (get().selectedIds.length > 0) get().execute(deleteCommand());
+    },
+    trim: (ids, side, deltaTime) => get().execute(trimCommand({ ids, side, deltaTime })),
     seek(ticks) {
       const { project, fps } = get();
       const max = projectDuration(project);

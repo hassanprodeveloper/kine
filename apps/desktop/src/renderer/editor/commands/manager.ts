@@ -2,6 +2,8 @@
 // `commands/batch-command.ts` and `commands/timeline/tracks-snapshot.ts` (opencut-classic, MIT, see licenses/opencut-classic).
 // The classes and the `EditorCore` singleton became a pure manager over a project accessor; snapshots became id-keyed patches.
 import type { EditorElement, EditorProject } from '@kine/schema';
+import { applyRippleAdjustments } from '../timeline/ripple/apply';
+import { computeRippleAdjustments } from '../timeline/ripple/diff';
 import { applyPatch, diffProject, invertPatch, isEmpty, type ProjectPatch } from './patch';
 import type { Command, EditContext, EditResult } from './types';
 
@@ -29,6 +31,8 @@ export interface CommandManager {
   readonly undoLabel: string | null;
   readonly redoLabel: string | null;
   clear(): void;
+  /** Ripple mode (upstream `applyRippleIfEnabled`): an edit closes or opens the gaps it makes, in the same history entry. Session only. */
+  rippleEnabled: boolean;
 }
 
 /** Upstream `BatchCommand`: run in order, the latest command that set a selection wins; `null` results are skipped. */
@@ -64,11 +68,14 @@ export function createCommandManager(getProject: () => EditorProject): CommandMa
   let redoStack: Entry[] = [];
 
   const manager: CommandManager = {
+    rippleEnabled: false,
     execute(cmd, ctx) {
       const before = getProject();
       const r = cmd.apply(before, ctx);
       if (r === null) return false;
-      const project = flipOrigin(r.project, r.targets);
+      // A move between tracks reads as a removal to the ripple diff, so moves and nudges never ripple (E3-T03a note).
+      const rippled = manager.rippleEnabled && cmd.label !== 'Move' && cmd.label !== 'Nudge' ? { ...r.project, tracks: applyRippleAdjustments(r.project.tracks, computeRippleAdjustments(before.tracks, r.project.tracks)) } : r.project;
+      const project = flipOrigin(rippled, r.targets);
       const patch = diffProject(before, project);
       if (isEmpty(patch)) return false;
       const entry: Entry = { label: cmd.label, patch, selectionBefore: [...ctx.selectedIds] };
