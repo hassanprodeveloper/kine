@@ -108,7 +108,10 @@ test('a caption text field keeps ArrowLeft, ArrowRight, Home and End; rows still
   await page.keyboard.type('y');
   await expect(text).toHaveValue('Hello therxey,');
   await expect(text).toBeFocused();
+});
 
+test('with focus on a caption row, ArrowDown moves to the next row', async ({ page }) => {
+  const { editor } = await open(page, 'editor-captioned');
   const rows = editor.getByRole('grid', { name: 'Captions' }).getByRole('row');
   await rows.first().focus();
   await expect(rows.first()).toBeFocused();
