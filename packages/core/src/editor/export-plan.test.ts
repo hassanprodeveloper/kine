@@ -117,4 +117,22 @@ describe('planEditorExport', () => {
       expect(p.reasons).toEqual(['overlay', 'text', 'transform', 'muted']);
     });
   });
+  it('retime, volume and sourceAudio:false each flip a cut-only timeline to render, once, in order', () => {
+    const r = planEditorExport(doc([vid('a', 0, 10 * F, { retime: { rate: 2 }, volume: -6, sourceAudio: false })]), 24);
+    expect(r.path).toBe('render');
+    expect(r.reasons).toEqual(['retime', 'volume', 'muted']);
+    expect(planEditorExport(doc([vid('a', 0, 10 * F, { retime: { rate: 2 } })]), 24).reasons).toEqual(['retime']);
+    expect(planEditorExport(doc([vid('a', 0, 10 * F, { volume: 3 })]), 24).reasons).toEqual(['volume']);
+    expect(planEditorExport(doc([vid('a', 0, 10 * F, { sourceAudio: false })]), 24).reasons).toEqual(['muted']);
+  });
+  it('an audio element with retime adds retime', () => {
+    const a = { ...aud('m', 0, 10 * F), retime: { rate: 0.5 } } as EditorElement;
+    const p = planEditorExport(doc([vid('a', 0, 10 * F)], { audio: [track('au', [a])] }), 24);
+    expect(p.reasons).toEqual(['audio_track', 'retime']);
+  });
+  it('volume 0 and rate 1 stay fast', () => {
+    const p = planEditorExport(doc([vid('a', 0, 10 * F, { volume: 0, retime: { rate: 1 } })]), 24);
+    expect(p.path).toBe('fast');
+    expect(p.reasons).toEqual([]);
+  });
 });

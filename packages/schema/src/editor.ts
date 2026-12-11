@@ -2,7 +2,13 @@ import * as z from "zod";
 
 // Per-film editor project (E0-T03, DL-134, 03 §3-§4). Time is integer ticks, never float seconds.
 export const TICKS_PER_SECOND = 120_000;
-export const EDITOR_PROJECT_VERSION = 4;
+export const EDITOR_PROJECT_VERSION = 5;
+
+// E5-T02a (A-E5-2): audio limits from upstream `timeline/audio-constants.ts` and `retime/rate.ts`.
+export const VOLUME_DB_MIN = -60;
+export const VOLUME_DB_MAX = 20;
+export const RETIME_MIN = 0.01;
+export const RETIME_MAX = 5;
 
 export const MediaTimeSchema = z.number().int().nonnegative();
 export type MediaTime = z.infer<typeof MediaTimeSchema>;
@@ -57,6 +63,20 @@ export const defaultTextStyle = (): EditorTextStyle => ({
   background: { enabled: false, color: "#000000", cornerRadius: 0, paddingX: 30, paddingY: 42, offsetX: 0, offsetY: 0 },
 });
 
+export const EditorRetimeSchema = z.strictObject({ rate: z.number().finite().min(RETIME_MIN).max(RETIME_MAX) });
+export type EditorRetime = z.infer<typeof EditorRetimeSchema>;
+export const EditorCreditSchema = z.strictObject({
+  source: z.literal("freesound"),
+  soundId: z.number().int().positive(),
+  name: z.string(),
+  author: z.string(),
+  license: z.enum(["cc0", "cc-by"]),
+  licenseName: z.string(),
+  url: z.string().url(),
+});
+export type EditorCredit = z.infer<typeof EditorCreditSchema>;
+const volume = z.number().finite().min(VOLUME_DB_MIN).max(VOLUME_DB_MAX).optional();
+
 const visual = { transform: EditorTransformSchema.optional(), opacity: z.number().min(0).max(1).optional() };
 
 export const EditorSourceLinkSchema = z.strictObject({
@@ -86,9 +106,12 @@ export const EditorElementSchema = z.discriminatedUnion("type", [
     assetId: z.string().min(1),
     muted: z.boolean(),
     source: EditorSourceLinkSchema.nullable(),
+    volume,
+    retime: EditorRetimeSchema.optional(),
+    sourceAudio: z.boolean().optional(),
   }),
   z.strictObject({ ...elementBase, ...visual, type: z.literal("image"), assetId: z.string().min(1) }),
-  z.strictObject({ ...elementBase, type: z.literal("audio"), assetId: z.string().min(1), muted: z.boolean() }),
+  z.strictObject({ ...elementBase, type: z.literal("audio"), assetId: z.string().min(1), muted: z.boolean(), volume, retime: EditorRetimeSchema.optional(), credit: EditorCreditSchema.optional() }),
   z.strictObject({ ...elementBase, ...visual, type: z.literal("text"), content: z.string(), style: EditorTextStyleSchema.optional() }),
   // E6-T01a (A-E6-1): overlay-only visual elements.
   z.strictObject({ ...elementBase, ...visual, type: z.literal("sticker"), stickerId: z.string().regex(/^[^:]+:.+$/) }),

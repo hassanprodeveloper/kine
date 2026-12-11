@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTextStyle, EditorProjectSchema, EditorTextStyleSchema, emptyEditorProject, identityTransform, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
+import { VOLUME_DB_MIN, VOLUME_DB_MAX, RETIME_MIN, RETIME_MAX, defaultTextStyle, EditorProjectSchema, EditorTextStyleSchema, emptyEditorProject, identityTransform, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
 
 const clip = (over: Record<string, unknown> = {}) => ({
   id: "e1", name: "c", type: "video", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0,
@@ -39,11 +39,11 @@ describe("editor project", () => {
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), extra: 1 }).success).toBe(false);
     expect(EditorProjectSchema.safeParse(withMain(clip({ extra: 1 }))).success).toBe(false);
   });
-  it("writes version 4, refuses version 3 (the store migrates it) and version 5", () => {
-    expect(emptyEditorProject().version).toBe(4);
+  it("writes version 5, refuses version 3 (the store migrates it) and version 6", () => {
+    expect(emptyEditorProject().version).toBe(5);
     expect(EditorProjectSchema.safeParse(emptyEditorProject()).success).toBe(true);
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(false);
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 5 }).success).toBe(false);
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 6 }).success).toBe(false);
   });
   it("excluded defaults to [] and refuses a duplicate pair", () => {
     const rest: Record<string, unknown> = { ...emptyEditorProject() };
@@ -147,5 +147,40 @@ describe("editor project v4 overlays (A-E6-1)", () => {
     expect(identityTransform()).toEqual({ x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 });
     expect(EditorTextStyleSchema.safeParse(defaultTextStyle()).success).toBe(true);
     expect(defaultTextStyle()).toEqual(style);
+  });
+});
+
+describe("editor project v5 audio fields (A-E5-2)", () => {
+  const b = { name: "", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0, hidden: false, origin: "user" as const };
+  const credit = { source: "freesound", soundId: 7, name: "n", author: "a", license: "cc0", licenseName: "CC0", url: "https://freesound.org/s/7/" };
+  const vid = (extra: object = {}) => ({ ...b, id: "v", type: "video", assetId: "a", muted: false, source: null, ...extra });
+  const aud = (extra: object = {}) => ({ ...b, id: "au", type: "audio", assetId: "a", muted: false, ...extra });
+  const ok = (main: object[], audio: object[] = []) => {
+    const p = emptyEditorProject();
+    return EditorProjectSchema.safeParse({ ...p, tracks: { ...p.tracks, main: { ...p.tracks.main, elements: main }, audio: audio.length ? [{ id: "t", name: "t", muted: false, hidden: false, elements: audio }] : [] } }).success;
+  };
+  it("exports the limits", () => {
+    expect([VOLUME_DB_MIN, VOLUME_DB_MAX, RETIME_MIN, RETIME_MAX]).toEqual([-60, 20, 0.01, 5]);
+  });
+  it("parses every new field", () => {
+    expect(ok([vid({ volume: -12, retime: { rate: 2 }, sourceAudio: false })], [aud({ volume: 20, retime: { rate: 0.01 }, credit })])).toBe(true);
+  });
+  it("parses a document without the fields", () => {
+    expect(ok([vid()], [aud()])).toBe(true);
+  });
+  it.each([
+    ["volume 21", vid({ volume: 21 })],
+    ["volume -61", vid({ volume: -61 })],
+    ["rate 0", vid({ retime: { rate: 0 } })],
+    ["rate 6", vid({ retime: { rate: 6 } })],
+  ])("refuses %s", (_n, el) => {
+    expect(ok([el])).toBe(false);
+  });
+  it.each([
+    ["license cc-by-nc", aud({ credit: { ...credit, license: "cc-by-nc" } })],
+    ["fractional soundId", aud({ credit: { ...credit, soundId: 1.5 } })],
+    ["audio volume 21", aud({ volume: 21 })],
+  ])("refuses audio %s", (_n, el) => {
+    expect(ok([], [el])).toBe(false);
   });
 });
