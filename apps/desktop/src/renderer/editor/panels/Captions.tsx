@@ -266,6 +266,7 @@ export default function Captions() {
           <GridList
             aria-label="Captions"
             layout="stack"
+            keyboardNavigationBehavior="tab"
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={selectedId !== null && captions.some((c) => c.id === selectedId) ? [selectedId] : []}

@@ -93,3 +93,25 @@ test('the film without captions draws nothing in the bottom band', async ({ page
   await expect(editor.getByLabel('Timecode')).toContainText('00:00:00:12');
   expect(await bottomBand(canvas)).toBe(false);
 });
+
+test('a caption text field keeps ArrowLeft, ArrowRight, Home and End; rows still navigate with the arrows', async ({ page }) => {
+  const { editor } = await open(page, 'editor-captioned');
+  const text = editor.getByRole('textbox', { name: 'Caption 1 text' });
+  await text.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('x');
+  await expect(text).toHaveValue('Hello therxe,');
+  await expect(text).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('y');
+  await expect(text).toHaveValue('Hello therxey,');
+  await expect(text).toBeFocused();
+
+  const rows = editor.getByRole('grid', { name: 'Captions' }).getByRole('row');
+  await rows.first().focus();
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toBeFocused();
+});
