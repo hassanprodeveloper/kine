@@ -34,7 +34,8 @@ export function updateElementCommand(id: string, patch: ElementPatch, label: str
         Object.assign(e.style, rest);
         if (background !== undefined) Object.assign(e.style.background, background);
       }
-      if (patch.transform !== undefined && 'transform' in e) {
+      // Auto-assembled video and image clips carry no `transform` yet (optional in the schema), so the key is created here (E6-T04).
+      if (patch.transform !== undefined && e.type !== 'audio' && e.type !== 'placeholder') {
         (e as { transform?: EditorTransform }).transform = { x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0, ...(e as { transform?: EditorTransform }).transform, ...patch.transform };
       }
       if (patch.opacity !== undefined && e.type !== 'audio' && e.type !== 'placeholder') (e as { opacity?: number }).opacity = patch.opacity;

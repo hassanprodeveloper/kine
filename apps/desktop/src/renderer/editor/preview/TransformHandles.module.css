@@ -1,0 +1,51 @@
+/* E6-T04 transform handles: a pointer-only layer over the stage. Sizes sit on the 4 px scale; colours are tokens (A-E6-10). */
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--brand-mark); /* kine-allow: hairline */
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--spacing-2);
+  height: var(--spacing-2);
+  background: var(--surface-card);
+  border: 1px solid var(--brand-mark); /* kine-allow: hairline */
+  pointer-events: auto;
+  touch-action: none;
+  translate: -50% -50%;
+}
+
+.corner[data-corner='0'] { left: 0; top: 0; cursor: nwse-resize; }
+.corner[data-corner='1'] { left: 100%; top: 0; cursor: nesw-resize; }
+.corner[data-corner='2'] { left: 100%; top: 100%; cursor: nwse-resize; }
+.corner[data-corner='3'] { left: 0; top: 100%; cursor: nesw-resize; }
+
+.rotate {
+  left: 50%;
+  top: calc(-1 * var(--spacing-6));
+  border-radius: 50%;
+  cursor: grab;
+}
+
+/* The line joining the rotate handle to the box. */
+.stem {
+  position: absolute;
+  left: 50%;
+  top: calc(-1 * var(--spacing-6));
+  width: 0;
+  height: var(--spacing-6);
+  border-left: 1px solid var(--brand-mark); /* kine-allow: hairline */
+  pointer-events: none;
+}

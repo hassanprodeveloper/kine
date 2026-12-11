@@ -23,6 +23,7 @@
 }
 
 .stage {
+  position: relative;
   width: min(100cqw, calc(100cqh * var(--aspect)));
   aspect-ratio: var(--aspect);
   outline: 1px solid var(--border); /* kine-allow: hairline */

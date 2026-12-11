@@ -194,3 +194,18 @@
 .tab.tab {
   padding: var(--spacing-2) var(--spacing-1);
 }
+
+/* E6-T04: the Transform group: a column of fields on the 4 px scale, the same gap as the other Properties groups. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.groupTitle {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+}

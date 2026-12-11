@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { emptyEditorProject, type EditorProject } from '@kine/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorStoreProvider } from '../store/context';
@@ -163,5 +163,42 @@ describe('Stickers, Graphics and graphic Properties (E6-T03)', () => {
     store.getState().undo();
     const back = store.getState().project.tracks.overlay[0]?.elements[0];
     expect(back?.type === 'graphic' && back.params.fill).toBe(WHITE);
+  });
+});
+
+describe('TransformProperties (E6-T04)', () => {
+  it('shows the Transform group for a clip; a field commit is one undoable command; Reset restores identity', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c0'));
+    const group = screen.getByRole('group', { name: 'Transform' });
+    const reset = within(group).getByRole('button', { name: 'Reset transform' });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+    const x = within(group).getByRole('textbox', { name: 'Position X' });
+    fireEvent.change(x, { target: { value: '200' } });
+    fireEvent.blur(x);
+    const el = () => store.getState().project.tracks.main.elements[0] as { transform?: unknown; opacity?: number } & Record<string, unknown>;
+    expect((el().transform as { x: number }).x).toBe(200);
+    const opacity = within(group).getByRole('textbox', { name: 'Opacity' });
+    fireEvent.change(opacity, { target: { value: '50' } });
+    fireEvent.blur(opacity);
+    expect(el().opacity).toBe(0.5);
+    expect((within(group).getByRole('button', { name: 'Reset transform' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(within(group).getByRole('button', { name: 'Reset transform' }));
+    expect(el().transform).toEqual({ x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 });
+    expect(el().opacity).toBe(1);
+    store.getState().undo();
+    expect((el().transform as { x: number }).x).toBe(200);
+  });
+
+  it('scale sets scaleX and scaleY together', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c0'));
+    const scale = screen.getByRole('textbox', { name: 'Scale' });
+    fireEvent.change(scale, { target: { value: '150' } });
+    fireEvent.blur(scale);
+    const el = store.getState().project.tracks.main.elements[0] as { transform?: { scaleX: number; scaleY: number } };
+    expect([el.transform?.scaleX, el.transform?.scaleY]).toEqual([1.5, 1.5]);
   });
 });

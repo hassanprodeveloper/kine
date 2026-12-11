@@ -1,11 +1,12 @@
 // Properties panel (E1-T05): the selected clip, read-only. No inputs in E1; editing comes in E3.
 import { formatTimecode, type EditorElement } from '@kine/schema';
-import { Heading, Text } from '../../ui/kit';
+import { Heading, Separator, Text } from '../../ui/kit';
 import { elementById, sceneOf } from '../store/selectors';
 import { useEditor } from '../store/context';
 import { usePlaceholderStatus } from '../timeline/Placeholder';
 import GraphicProperties from './properties/GraphicProperties';
 import TextProperties from './properties/TextProperties';
+import TransformProperties, { hasTransform } from './properties/TransformProperties';
 import styles from './panels.module.css';
 
 /** `SH02 · T03` from a name like `S001_SH02_T03`; a dash when the name carries no numbers. */
@@ -22,9 +23,16 @@ export default function PropertiesPanel() {
   const status = usePlaceholderStatus(el?.type === 'placeholder' ? el.shotId : null);
   if (el === undefined) return <Text className={styles.quiet}>Select a clip to see its properties</Text>;
 
-  if (el.type === 'text') return <TextProperties key={el.id} element={el} />;
-
-  if (el.type === 'graphic') return <GraphicProperties key={el.id} element={el} />;
+  // The Transform group sits above the type-specific fields (E6-T04).
+  if (el.type === 'text' || el.type === 'graphic') {
+    return (
+      <div className={styles.props}>
+        <TransformProperties key={`t-${el.id}`} element={el} />
+        <Separator className={styles.sep} />
+        {el.type === 'text' ? <TextProperties key={el.id} element={el} /> : <GraphicProperties key={el.id} element={el} />}
+      </div>
+    );
+  }
 
   const scene = sceneOf(project, el.id);
   const sceneLabel = project.markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? '—';
@@ -55,6 +63,12 @@ export default function PropertiesPanel() {
   return (
     <div className={styles.props}>
       <Heading level={3} className={styles.clipName}>{el.name}</Heading>
+      {hasTransform(el) ? (
+        <>
+          <TransformProperties key={`t-${el.id}`} element={el} />
+          <Separator className={styles.sep} />
+        </>
+      ) : null}
       <dl className={styles.dl}>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.pair}>

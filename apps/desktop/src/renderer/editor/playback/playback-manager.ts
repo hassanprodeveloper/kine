@@ -2,7 +2,7 @@
 // Ported from opencut-classic (pinned cf5e79e9) apps/web/src/core/managers/playback-manager.ts (play/pause/seek/end handling) and
 // renderer-manager.ts (render on a new frame time only). The timer (wall-clock) loop is replaced by the audio clock (clock.ts).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
-import { frameOf, snapToFrame, ticksPerFrame, TICKS_PER_SECOND } from '@kine/schema';
+import { frameOf, snapToFrame, ticksPerFrame, TICKS_PER_SECOND, type EditorElement, type EditorProject, type EditorTransform } from '@kine/schema';
 import type { EditorState } from '../store/editor-store';
 import { projectDuration } from '../store/selectors';
 import { drawFrame, type RenderSources } from '../render/draw';
@@ -31,6 +31,11 @@ export class PlaybackManager {
   private scene: ReturnType<typeof buildRenderScene> | null = null;
   private sceneProject: unknown = null;
   private readonly unsubscribe: () => void;
+  private override: { id: string; transform: EditorTransform } | null = null;
+  private dirty = false;
+  private readonly sizes = new Map<string, { width: number; height: number }>();
+  /** Called when a new source size is learned (the transform handles re-read it). */
+  onDrawn: (() => void) | null = null;
 
   constructor(
     private readonly store: StoreLike,
@@ -41,9 +46,15 @@ export class PlaybackManager {
     this.sources = {
       frame: async (assetId, local) => {
         const src = await this.decoder.source(assetId);
-        return src.frame(local / TICKS_PER_SECOND);
+        const frame = await src.frame(local / TICKS_PER_SECOND);
+        if (frame !== null) this.remember(assetId, frame.width, frame.height);
+        return frame;
       },
-      image: (assetId) => loadImageBitmap(imageUrl(projectId, assetId)),
+      image: async (assetId) => {
+        const bitmap = await loadImageBitmap(imageUrl(projectId, assetId));
+        if (bitmap !== null) this.remember(assetId, bitmap.width, bitmap.height);
+        return bitmap;
+      },
     };
     let prev = store.getState();
     this.unsubscribe = store.subscribe((s) => {
@@ -110,19 +121,38 @@ export class PlaybackManager {
     this.raf = requestAnimationFrame(this.loop);
   };
 
+  private remember(assetId: string, width: number, height: number): void {
+    if (this.sizes.has(assetId)) return;
+    this.sizes.set(assetId, { width, height });
+    this.onDrawn?.();
+  }
+
+  /** The decoded size of a video or image asset once a frame of it has been drawn (the transform box base, A-E6-2). */
+  sourceSize(assetId: string): { width: number; height: number } | null {
+    return this.sizes.get(assetId) ?? null;
+  }
+
+  /** A live, unsaved transform for one element while a handle drag runs (A-E6-10); null restores the project. Redraws the current frame. */
+  setTransformOverride(id: string, transform: EditorTransform | null): void {
+    this.override = transform === null ? null : { id, transform };
+    this.dirty = true;
+    this.requestDraw(this.store.getState().currentTime);
+  }
+
   /** Draw the frame holding `t`; only when the frame index is new. Latest request wins while a decode runs. */
   private requestDraw(t: number): void {
     const { fps, project } = this.store.getState();
     const frame = frameOf(t, fps);
-    if (frame === this.lastDrawnFrame && project === this.sceneProject) return;
+    if (frame === this.lastDrawnFrame && project === this.sceneProject && !this.dirty) return;
     if (this.drawing) {
       this.pending = t;
       return;
     }
     this.drawing = true;
-    if (project !== this.sceneProject) {
-      this.scene = buildRenderScene(project);
+    if (project !== this.sceneProject || this.dirty) {
+      this.scene = buildRenderScene(this.override === null ? project : withTransform(project, this.override.id, this.override.transform));
       this.sceneProject = project;
+      this.dirty = false;
     }
     const frameTime = snapToFrame(frame * ticksPerFrame(fps), fps);
     this.lastDrawnFrame = frame;
@@ -148,4 +178,11 @@ export class PlaybackManager {
     this.audio.dispose();
     this.decoder.dispose();
   }
+}
+
+/** The project with one element's transform replaced; only the track and element on the path are copied. */
+function withTransform(project: EditorProject, id: string, transform: EditorTransform): EditorProject {
+  const patch = (tracks: EditorProject['tracks']['overlay']) =>
+    tracks.map((t) => (t.elements.some((e) => e.id === id) ? { ...t, elements: t.elements.map((e) => (e.id === id ? ({ ...e, transform } as EditorElement) : e)) } : t));
+  return { ...project, tracks: { ...project.tracks, main: patch([project.tracks.main])[0]!, overlay: patch(project.tracks.overlay) } };
 }
