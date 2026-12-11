@@ -2,13 +2,62 @@ import * as z from "zod";
 
 // Per-film editor project (E0-T03, DL-134, 03 §3-§4). Time is integer ticks, never float seconds.
 export const TICKS_PER_SECOND = 120_000;
-export const EDITOR_PROJECT_VERSION = 3;
+export const EDITOR_PROJECT_VERSION = 4;
 
 export const MediaTimeSchema = z.number().int().nonnegative();
 export type MediaTime = z.infer<typeof MediaTimeSchema>;
 
 export const EditorOriginSchema = z.enum(["auto", "user"]);
 export type EditorOrigin = z.infer<typeof EditorOriginSchema>;
+
+// A-E6-1: x, y in reference pixels from the stage centre (+y down), scale factors > 0, rotate in degrees clockwise.
+export const EditorTransformSchema = z.strictObject({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  scaleX: z.number().finite().positive(),
+  scaleY: z.number().finite().positive(),
+  rotate: z.number().finite(),
+});
+export type EditorTransform = z.infer<typeof EditorTransformSchema>;
+export const identityTransform = (): EditorTransform => ({ x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 });
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const EditorTextStyleSchema = z.strictObject({
+  fontFamily: z.string().min(1),
+  fontSize: z.number().finite().min(5).max(300),
+  color: hexColor,
+  textAlign: z.enum(["left", "center", "right"]),
+  fontWeight: z.enum(["normal", "bold"]),
+  fontStyle: z.enum(["normal", "italic"]),
+  textDecoration: z.enum(["none", "underline", "line-through"]),
+  letterSpacing: z.number().finite(),
+  lineHeight: z.number().finite().positive(),
+  background: z.strictObject({
+    enabled: z.boolean(),
+    color: hexColor,
+    cornerRadius: z.number().finite().nonnegative(),
+    paddingX: z.number().finite(),
+    paddingY: z.number().finite(),
+    offsetX: z.number().finite(),
+    offsetY: z.number().finite(),
+  }),
+});
+export type EditorTextStyle = z.infer<typeof EditorTextStyleSchema>;
+/** Upstream `DEFAULTS.text.element.params` (A-E6-1). */
+export const defaultTextStyle = (): EditorTextStyle => ({
+  fontFamily: "Arial",
+  fontSize: 15,
+  color: "#ffffff",
+  textAlign: "center",
+  fontWeight: "normal",
+  fontStyle: "normal",
+  textDecoration: "none",
+  letterSpacing: 0,
+  lineHeight: 1.2,
+  background: { enabled: false, color: "#000000", cornerRadius: 0, paddingX: 30, paddingY: 42, offsetX: 0, offsetY: 0 },
+});
+
+const visual = { transform: EditorTransformSchema.optional(), opacity: z.number().min(0).max(1).optional() };
 
 export const EditorSourceLinkSchema = z.strictObject({
   shotId: z.string().min(1),
@@ -32,14 +81,24 @@ const elementBase = {
 export const EditorElementSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...elementBase,
+    ...visual,
     type: z.literal("video"),
     assetId: z.string().min(1),
     muted: z.boolean(),
     source: EditorSourceLinkSchema.nullable(),
   }),
-  z.strictObject({ ...elementBase, type: z.literal("image"), assetId: z.string().min(1) }),
+  z.strictObject({ ...elementBase, ...visual, type: z.literal("image"), assetId: z.string().min(1) }),
   z.strictObject({ ...elementBase, type: z.literal("audio"), assetId: z.string().min(1), muted: z.boolean() }),
-  z.strictObject({ ...elementBase, type: z.literal("text"), content: z.string() }),
+  z.strictObject({ ...elementBase, ...visual, type: z.literal("text"), content: z.string(), style: EditorTextStyleSchema.optional() }),
+  // E6-T01a (A-E6-1): overlay-only visual elements.
+  z.strictObject({ ...elementBase, ...visual, type: z.literal("sticker"), stickerId: z.string().regex(/^[^:]+:.+$/) }),
+  z.strictObject({
+    ...elementBase,
+    ...visual,
+    type: z.literal("graphic"),
+    definitionId: z.enum(["rectangle", "ellipse", "polygon", "star"]),
+    params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])),
+  }),
   // E2-T02: a "generating" slot for a shot without a ready take (main track, auto only).
   z.strictObject({ ...elementBase, type: z.literal("placeholder"), shotId: z.string().min(1), sceneId: z.string().min(1) }),
 ]);

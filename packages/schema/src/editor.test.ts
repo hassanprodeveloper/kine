@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EditorProjectSchema, emptyEditorProject, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
+import { defaultTextStyle, EditorProjectSchema, EditorTextStyleSchema, emptyEditorProject, identityTransform, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
 
 const clip = (over: Record<string, unknown> = {}) => ({
   id: "e1", name: "c", type: "video", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0,
@@ -39,9 +39,11 @@ describe("editor project", () => {
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), extra: 1 }).success).toBe(false);
     expect(EditorProjectSchema.safeParse(withMain(clip({ extra: 1 }))).success).toBe(false);
   });
-  it("rejects version 4 and parses the v3 literal", () => {
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 4 }).success).toBe(false);
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(true);
+  it("writes version 4, refuses version 3 (the store migrates it) and version 5", () => {
+    expect(emptyEditorProject().version).toBe(4);
+    expect(EditorProjectSchema.safeParse(emptyEditorProject()).success).toBe(true);
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(false);
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 5 }).success).toBe(false);
   });
   it("excluded defaults to [] and refuses a duplicate pair", () => {
     const rest: Record<string, unknown> = { ...emptyEditorProject() };
@@ -77,5 +79,73 @@ describe("editor project", () => {
     expect(EditorSyncOfferSchema.safeParse(o).success).toBe(true);
     expect(EditorSyncOfferSchema.safeParse({ ...o, kind: "swap", newName: "m" }).success).toBe(true);
     expect(EditorSyncOfferSchema.safeParse({ ...o, kind: "insert" }).success).toBe(false);
+  });
+});
+
+const meta = { startTime: 0, duration: 10, trimStart: 0, trimEnd: 0, hidden: false, origin: "user" };
+const tf = { x: 10, y: -20, scaleX: 1.5, scaleY: 0.5, rotate: 45 };
+const style = {
+  fontFamily: "Arial", fontSize: 15, color: "#ffffff", textAlign: "center", fontWeight: "normal", fontStyle: "normal",
+  textDecoration: "none", letterSpacing: 0, lineHeight: 1.2,
+  background: { enabled: false, color: "#000000", cornerRadius: 0, paddingX: 30, paddingY: 42, offsetX: 0, offsetY: 0 },
+};
+const text = (over: Record<string, unknown> = {}) => ({ id: "t", name: "t", type: "text", content: "x", ...meta, ...over });
+const sticker = (over: Record<string, unknown> = {}) => ({ id: "s", name: "s", type: "sticker", stickerId: "shapes:star", ...meta, ...over });
+const graphic = (over: Record<string, unknown> = {}) => ({ id: "g", name: "g", type: "graphic", definitionId: "star", params: { points: 5, fill: "#fff", on: true }, ...meta, ...over });
+const ok = (p: unknown) => EditorProjectSchema.safeParse(p).success;
+
+describe("editor project v4 overlays (A-E6-1)", () => {
+  it("parses every new field", () => {
+    const p = emptyEditorProject();
+    const doc = {
+      ...p,
+      tracks: {
+        ...p.tracks,
+        main: { ...p.tracks.main, elements: [clip({ transform: tf, opacity: 0.5 })] },
+        overlay: [{ id: "o1", name: "O", muted: false, hidden: false, elements: [
+          text({ transform: tf, opacity: 1, style }), sticker({ transform: tf, opacity: 0 }), graphic({ transform: tf, opacity: 0.2 }),
+          { id: "i", name: "i", type: "image", assetId: "a", ...meta, transform: tf, opacity: 0.3 },
+        ] }],
+      },
+    };
+    expect(ok(doc)).toBe(true);
+  });
+  it("a v3-shaped element (no transform, no style) parses at v4", () => {
+    expect(ok(withOverlay(text()))).toBe(true);
+    expect(ok(withMain(clip()))).toBe(true);
+  });
+  it("refuses bad values", () => {
+    expect(ok(withOverlay(text({ transform: { ...tf, scaleX: 0 } })))).toBe(false);
+    expect(ok(withOverlay(text({ transform: { ...tf, x: Infinity } })))).toBe(false);
+    expect(ok(withOverlay(text({ transform: { x: 0 } })))).toBe(false);
+    expect(ok(withOverlay(text({ opacity: 1.5 })))).toBe(false);
+    expect(ok(withOverlay(text({ style: { ...style, fontSize: 4 } })))).toBe(false);
+    expect(ok(withOverlay(text({ style: { ...style, fontSize: 301 } })))).toBe(false);
+    expect(ok(withOverlay(text({ style: { ...style, color: "red" } })))).toBe(false);
+    expect(ok(withOverlay(text({ style: { ...style, textAlign: "justify" } })))).toBe(false);
+    expect(ok(withOverlay(sticker({ stickerId: "star" })))).toBe(false);
+    expect(ok(withOverlay(graphic({ definitionId: "hexagon" })))).toBe(false);
+    expect(ok(withOverlay(graphic({ params: { a: [1] } })))).toBe(false);
+  });
+  it("audio and placeholder take neither transform nor opacity", () => {
+    const a = { id: "a", name: "a", type: "audio", assetId: "x", muted: false, ...meta };
+    const audioDoc = (el: unknown) => { const p = emptyEditorProject(); return { ...p, tracks: { ...p.tracks, audio: [{ id: "a1", name: "A", muted: false, hidden: false, elements: [el] }] } }; };
+    expect(ok(audioDoc(a))).toBe(true);
+    expect(ok(audioDoc({ ...a, opacity: 1 }))).toBe(false);
+    expect(ok(audioDoc({ ...a, transform: tf }))).toBe(false);
+  });
+  it("track rules: main refuses sticker, graphic and text; overlay admits them; audio only audio", () => {
+    expect(ok(withMain(sticker()))).toBe(false);
+    expect(ok(withMain(graphic()))).toBe(false);
+    expect(ok(withMain(text()))).toBe(false);
+    expect(ok(withOverlay(sticker()))).toBe(true);
+    expect(ok(withOverlay(graphic()))).toBe(true);
+    const p = emptyEditorProject();
+    expect(ok({ ...p, tracks: { ...p.tracks, audio: [{ id: "a1", name: "A", muted: false, hidden: false, elements: [sticker()] }] } })).toBe(false);
+  });
+  it("identityTransform and defaultTextStyle", () => {
+    expect(identityTransform()).toEqual({ x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 });
+    expect(EditorTextStyleSchema.safeParse(defaultTextStyle()).success).toBe(true);
+    expect(defaultTextStyle()).toEqual(style);
   });
 });

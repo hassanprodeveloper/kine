@@ -1,7 +1,7 @@
 import { frameOf, snapToFrame, type EditorElement, type EditorFps, type EditorProject, type EditorTrack } from '@kine/schema';
 
 // Export plan (E4-T01, A-E4-1, DL-134 (7)): pure cut list and cut-only classifier, no I/O.
-export type EditorExportReason = 'overlay' | 'audio_track' | 'image' | 'text' | 'muted' | 'gap';
+export type EditorExportReason = 'overlay' | 'audio_track' | 'image' | 'text' | 'transform' | 'muted' | 'gap';
 export interface EditorExportSegment {
   elementId: string;
   assetId: string;
@@ -17,7 +17,7 @@ export interface EditorExportPlan {
   segments: EditorExportSegment[];
 }
 
-const ORDER: EditorExportReason[] = ['overlay', 'audio_track', 'image', 'text', 'muted', 'gap'];
+const ORDER: EditorExportReason[] = ['overlay', 'audio_track', 'image', 'text', 'transform', 'muted', 'gap'];
 
 const drawable = (t: EditorTrack): EditorElement[] => (t.hidden ? [] : t.elements.filter((e) => !e.hidden && e.type !== 'placeholder'));
 
@@ -35,6 +35,8 @@ export function planEditorExport(project: EditorProject, fps: EditorFps): Editor
   if (audioEls.length > 0) reasons.add('audio_track');
   if (all.some((e) => e.type === 'image')) reasons.add('image');
   if (all.some((e) => e.type === 'text')) reasons.add('text');
+  const identity = (t: { x: number; y: number; scaleX: number; scaleY: number; rotate: number }) => t.x === 0 && t.y === 0 && t.scaleX === 1 && t.scaleY === 1 && t.rotate === 0;
+  if (mainEls.some((e) => (e.type === 'video' || e.type === 'image') && ((e.transform !== undefined && !identity(e.transform)) || (e.opacity !== undefined && e.opacity < 1)))) reasons.add('transform');
   if (main.muted && mainEls.length > 0) reasons.add('muted');
   if (mainEls.some((e) => e.type === 'video' && e.muted)) reasons.add('muted');
 

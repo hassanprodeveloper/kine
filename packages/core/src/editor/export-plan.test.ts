@@ -96,4 +96,25 @@ describe('planEditorExport', () => {
       p.segments.forEach((x, i) => i > 0 && expect(x.startTicks).toBeGreaterThanOrEqual(p.segments[i - 1]!.startTicks + p.segments[i - 1]!.durationTicks));
     }
   });
+  describe('transform reason (A-E6-1)', () => {
+    const id = { x: 0, y: 0, scaleX: 1, scaleY: 1, rotate: 0 };
+    const stk = (idv: string): EditorElement => ({ ...base, id: idv, type: 'sticker', stickerId: 'shapes:star', startTime: 0, duration: 10 * F });
+    it('identity transform and opacity 1 stay fast', () => {
+      const p = planEditorExport(doc([vid('a', 0, 10 * F, { transform: id, opacity: 1 })]), 24);
+      expect(p.path).toBe('fast');
+      expect(p.reasons).toEqual([]);
+    });
+    it('a moved or translucent main video adds transform', () => {
+      expect(planEditorExport(doc([vid('a', 0, 10 * F, { transform: { ...id, x: 10 } })]), 24)).toMatchObject({ path: 'render', reasons: ['transform'] });
+      expect(planEditorExport(doc([vid('a', 0, 10 * F, { opacity: 0.5 })]), 24)).toMatchObject({ path: 'render', reasons: ['transform'] });
+    });
+    it('a sticker on an overlay adds overlay only', () => {
+      const p = planEditorExport(doc([vid('a', 0, 10 * F)], { overlay: [track('o', [stk('s')])] }), 24);
+      expect(p.reasons).toEqual(['overlay']);
+    });
+    it('reason order is stable', () => {
+      const p = planEditorExport(doc([vid('a', 0, 10 * F, { opacity: 0.5, muted: true })], { overlay: [track('o', [txt('t', 0, 5 * F)])] }), 24);
+      expect(p.reasons).toEqual(['overlay', 'text', 'transform', 'muted']);
+    });
+  });
 });

@@ -7,7 +7,7 @@ const ROW_ID = 'editor';
 
 /**
  * Each later document version adds exactly one step here (A-E1-1): `if (version === 1) raw = v1ToV2(raw)` and so on,
- * then the current schema parses the result. v1 → v2 (E2-T02) only adds the `placeholder` element, so the step sets `version: 2`. v2 → v3 (E3-T01a) adds `excluded: []`.
+ * then the current schema parses the result. v1 → v2 (E2-T02) only adds the `placeholder` element, so the step sets `version: 2`. v2 → v3 (E3-T01a) adds `excluded: []`. v3 → v4 (E6-T01a, A-E6-1) adds only optional fields, so the step sets `version: 4`.
  */
 export function migrateEditorDoc(raw: unknown, version: number): EditorProject {
   if (!Number.isInteger(version) || version < 1) throw kineError('invalid_request', `editor_version: ${version} is below 1`);
@@ -15,6 +15,7 @@ export function migrateEditorDoc(raw: unknown, version: number): EditorProject {
   let doc = raw;
   if (version === 1) doc = { ...(raw as Record<string, unknown>), version: 2 };
   if (version <= 2) doc = { ...(doc as Record<string, unknown>), version: 3, excluded: [] };
+  if (version <= 3) doc = { ...(doc as Record<string, unknown>), version: 4 };
   return EditorProjectSchema.parse(doc);
 }
 
