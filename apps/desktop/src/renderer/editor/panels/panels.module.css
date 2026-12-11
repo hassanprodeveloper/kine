@@ -179,7 +179,7 @@
   aspect-ratio: 1;
   object-fit: contain;
   border-radius: var(--radius-xs);
-  background: var(--scrim); /* white shapes read on both themes */
+  background: color-mix(in oklab, var(--text) 50%, var(--surface-card)); /* a mid grey in both themes, so white shapes keep 3:1 */
 }
 
 .cell .cellName {
