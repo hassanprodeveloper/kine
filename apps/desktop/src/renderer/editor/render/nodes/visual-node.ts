@@ -8,6 +8,8 @@ export interface VisualNodeParams {
   startTime: number;
   duration: number;
   trimStart: number;
+  /** Playback rate of a video (E5-T04a); absent reads as 1. */
+  rate?: number;
   transform: EditorTransform;
   opacity: number;
   /** Absent reads as none (E7-T02b). */

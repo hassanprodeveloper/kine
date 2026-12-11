@@ -6,17 +6,18 @@ import type { AudioChunk, ClipSource } from '../playback/decoder';
 import { audioSpans } from '../audio/mix';
 import { audioWindows } from './frames';
 
-/** One chunk as 48 kHz stereo planar floats. */
-export type Resample = (chunk: AudioChunk) => Promise<[Float32Array, Float32Array]>;
+/** One chunk as 48 kHz stereo planar floats, played at `rate` (one resample step: sample rate, channels and speed together). */
+export type Resample = (chunk: AudioChunk, rate: number) => Promise<[Float32Array, Float32Array]>;
 
 export const sampleAt = (ticks: number): number => Math.round((ticks * RENDER_SAMPLE_RATE) / TICKS_PER_SECOND);
 
 /** Default: an `OfflineAudioContext` per chunk converts any rate and channel count to 48 kHz stereo. */
-export const offlineResample: Resample = async ({ buffer }) => {
-  const length = Math.max(1, Math.round(buffer.duration * RENDER_SAMPLE_RATE));
+export const offlineResample: Resample = async ({ buffer }, rate) => {
+  const length = Math.max(1, Math.round((buffer.duration / rate) * RENDER_SAMPLE_RATE));
   const ctx = new OfflineAudioContext(RENDER_CHANNELS, length, RENDER_SAMPLE_RATE);
   const node = ctx.createBufferSource();
   node.buffer = buffer;
+  node.playbackRate.value = rate;
   node.connect(ctx.destination);
   node.start();
   const out = await ctx.startRendering();
@@ -41,14 +42,14 @@ export async function renderAudio(
     for (const span of audioSpans(project, wFrom, wTo)) {
       const src = await source(span.assetId);
       const srcFrom = span.sourceFrom / TICKS_PER_SECOND;
-      const chunks = src.audio(srcFrom, srcFrom + (span.timelineTo - span.timelineFrom) / TICKS_PER_SECOND);
+      const chunks = src.audio(srcFrom, srcFrom + ((span.timelineTo - span.timelineFrom) * span.rate) / TICKS_PER_SECOND);
       if (chunks === null) continue;
       const lo = sampleAt(span.timelineFrom) - base;
       const hi = sampleAt(span.timelineTo) - base;
       for await (const chunk of chunks) {
         signal.throwIfAborted();
-        const [l, r] = await resample(chunk);
-        const start = lo + Math.round((chunk.timestamp - srcFrom) * RENDER_SAMPLE_RATE);
+        const [l, r] = await resample(chunk, span.rate);
+        const start = lo + Math.round(((chunk.timestamp - srcFrom) / span.rate) * RENDER_SAMPLE_RATE);
         for (let j = Math.max(0, lo - start); j < l.length; j++) {
           const at = start + j;
           if (at >= hi) break;

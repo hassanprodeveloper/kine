@@ -17,6 +17,14 @@ function project(): EditorProject {
 }
 
 describe('splitCommand', () => {
+  it('rate 2: a split 1 s in moves the source in by 2 s', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[0]!, { retime: { rate: 2 }, trimStart: 0, trimEnd: 0 });
+    const r = splitCommand({ at: S, keep: 'both' }).apply(p, ctx(['a']))!;
+    const [l, rt] = r.project.tracks.main.elements as Extract<EditorElement, { type: 'video' }>[];
+    expect(rt!.trimStart - l!.trimStart).toBe(2 * S);
+    expect(l!.trimEnd).toBe(2 * 3 * S);
+  });
   it('splits a trimmed clip into abutting parts and keeps source', () => {
     const r = splitCommand({ at: S, keep: 'both' }).apply(project(), ctx(['a']))!;
     const [l, rt] = r.project.tracks.main.elements as Extract<EditorElement, { type: 'video' }>[];

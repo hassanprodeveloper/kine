@@ -227,4 +227,24 @@ describe('TransformProperties (E6-T04)', () => {
     fireEvent.click(within(after).getByRole('button', { name: 'Recover audio' }));
     expect(el().sourceAudio).toBe(true);
   });
+
+  it('Speed group: one command per commit, "Pitch follows speed", no_room error saves nothing (E5-T04a)', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c1')); // c1 has c2 right after it
+    const group = screen.getByRole('group', { name: 'Speed' });
+    expect(within(group).getByText('Pitch follows speed')).toBeTruthy();
+    const speed = within(group).getByRole('textbox', { name: 'Speed' });
+    const el = (i: number) => store.getState().project.tracks.main.elements[i] as { duration: number; retime?: { rate: number } };
+    fireEvent.change(speed, { target: { value: '0.5' } });
+    fireEvent.blur(speed);
+    expect(screen.getByText('Not enough room on the track')).toBeTruthy();
+    expect(store.getState().canUndo).toBe(false);
+    fireEvent.change(speed, { target: { value: '2' } });
+    fireEvent.blur(speed);
+    expect(el(1)).toMatchObject({ duration: 24 * F, retime: { rate: 2 } });
+    act(() => store.getState().undo());
+    expect(el(1)).toMatchObject({ duration: 48 * F });
+    expect(el(1).retime).toBeUndefined();
+  });
 });

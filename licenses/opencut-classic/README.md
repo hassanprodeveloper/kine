@@ -66,6 +66,7 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `core/managers/audio-manager.ts` (gain path) | `apps/desktop/src/renderer/editor/playback/audio-manager.ts` | E5-T02b | one `GainNode` per scheduled element; listed here as E5-T02b's report asked |
 | `media/waveform-summary.ts` | `apps/desktop/src/renderer/editor/audio/waveform.ts` | E5-T03b | `computePeakBuckets` → `summarize` (100 buckets per second, `round(peak × 255)`, `null` above 360 000 peaks, an `EditorWaveform` result) and `buildWaveformSampleBuckets` → `bucketsForClip` over integer ticks and the clip's `trimStart` |
 | `timeline/audio-separation/index.ts` | `apps/desktop/src/renderer/editor/audio/extract.ts` | E5-T02c | extract and recover as pure `Command`s over the Kine project (A-E5-4); the audio element copies timing, volume, retime and muted; first free audio track else a new one; `updateAudioCommand` (volume, muted) is new |
+| `retime/rate.ts`, `retime/resolve.ts` | `apps/desktop/src/renderer/editor/audio/retime.ts` | E5-T04a | `rateOf`, `clampRate` (0.01..5), `sourceAt`, `sourceSpan`, `durationForRate` over integer ticks with a frame-snapped duration; no keyframed rate curves; `timeline/ops/retime.ts` applies it as one `Command` (A-E5-6, A-E5-7) |
 
 ## Paths per slice
 

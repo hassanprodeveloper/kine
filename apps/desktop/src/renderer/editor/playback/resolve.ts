@@ -1,11 +1,12 @@
 // Which clip is on screen at a timeline time (E1-T04, E3-T04). Pure; ticks only. The topmost visible video or image: overlay tracks (index 0 first), then main (A-E3-13).
 import type { EditorElement, EditorProject, EditorTrack } from '@kine/schema';
+import { sourceAt } from '../audio/retime';
 
 export interface ClipHit {
   element: EditorElement;
   /** The track the element is on (the audio manager reads its `muted`). */
   track: EditorTrack;
-  /** Ticks into the source: trimStart + (t - startTime). */
+  /** Ticks into the source: trimStart + (t - startTime) × rate. */
   sourceTime: number;
 }
 
@@ -22,7 +23,7 @@ export function clipAt(project: EditorProject, t: number): ClipHit | null {
   for (const { track, elements } of layers(project)) {
     for (const element of elements) {
       if (t >= element.startTime && t < element.startTime + element.duration) {
-        return { element, track, sourceTime: element.trimStart + (t - element.startTime) };
+        return { element, track, sourceTime: sourceAt(element, t) };
       }
     }
   }

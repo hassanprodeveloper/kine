@@ -12,6 +12,8 @@ export interface ResizeMember {
   duration: number;
   trimStart: number;
   trimEnd: number;
+  /** Source ticks per timeline tick (E5-T04a); absent is 1. */
+  rate?: number;
   /** End of the nearest element before this one on its track, or `null` when there is none. */
   leftNeighborBound: number | null;
   /** Start of the nearest element after this one on its track, or `null` when there is none. */

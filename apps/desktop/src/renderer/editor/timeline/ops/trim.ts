@@ -4,6 +4,7 @@
 import type { EditorElement, EditorProject, EditorTrack } from '@kine/schema';
 import type { Command } from '../../commands/types';
 import { computeGroupResize } from '../group-resize/compute-resize';
+import { rateOf } from '../../audio/retime';
 import type { ResizeMember, ResizeSide } from '../group-resize/types';
 
 const trackList = (p: EditorProject): EditorTrack[] => [p.tracks.main, ...p.tracks.overlay, ...p.tracks.audio];
@@ -25,6 +26,7 @@ function buildMembers(project: EditorProject, ids: readonly string[]): ResizeMem
         duration: e.duration,
         trimStart: e.trimStart,
         trimEnd: e.trimEnd,
+        ...(e.type === 'video' || e.type === 'audio' ? { rate: rateOf(e) } : {}),
         leftNeighborBound: before.length ? Math.max(...before) : null,
         rightNeighborBound: after.length ? Math.min(...after) : null,
       });

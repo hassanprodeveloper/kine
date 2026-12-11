@@ -25,6 +25,11 @@ describe('clipAt', () => {
     expect(clipAt(film(), 72 * F)).toBeNull();
     expect(clipAt(film(), 99 * F)).toBeNull();
   });
+  it('rate 2: the source advances twice as fast', () => {
+    const p = emptyEditorProject();
+    p.tracks.main.elements = [{ ...clip('r', 0, 24 * F, 5 * F), retime: { rate: 2 } } as EditorElement];
+    expect(clipAt(p, 4 * F)?.sourceTime).toBe(13 * F);
+  });
   it('seek into clip 2: sourceTime = trimStart + t - startTime', () => {
     expect(clipAt(film(), 50 * F)?.sourceTime).toBe(10 * F + 2 * F);
   });

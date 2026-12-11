@@ -40,6 +40,7 @@ export function Waveform({ element, projectId, width, onState }: WaveformProps) 
   const [theme, setTheme] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const { assetId, startTime, trimStart, duration } = element;
+  const rate = element.retime?.rate;
 
   useEffect(() => {
     let live = true;
@@ -83,13 +84,13 @@ export function Waveform({ element, projectId, width, onState }: WaveformProps) 
     ctx.clearRect(0, 0, size.w, size.h);
     ctx.fillStyle = getComputedStyle(canvas).color;
     const bars = Math.floor((size.w + GAP_PX) / (BAR_PX + GAP_PX));
-    const peaks = bucketsForClip(summary, { startTime, trimStart }, 0, size.w, bars, duration / Math.max(1, width));
+    const peaks = bucketsForClip(summary, { startTime, trimStart, retime: rate === undefined ? undefined : { rate } }, 0, size.w, bars, duration / Math.max(1, width));
     peaks.forEach((peak, i) => {
       if (peak <= 0) return;
       const h = Math.max(1, Math.round(peak * size.h));
       ctx.fillRect(i * (BAR_PX + GAP_PX), Math.round((size.h - h) / 2), BAR_PX, h);
     });
-  }, [summary, size, theme, startTime, trimStart, duration, width]);
+  }, [summary, size, theme, startTime, trimStart, rate, duration, width]);
 
   return <canvas ref={ref} aria-hidden className={styles.waveform} style={{ color: TIMELINE_TRACK_THEME.audio.waveform }} />;
 }

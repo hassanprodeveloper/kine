@@ -3,6 +3,7 @@
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import { snapToFrame, ticksPerFrame, type EditorElement, type EditorProject, type EditorTrack } from '@kine/schema';
 import type { Command } from '../../commands/types';
+import { rateOf } from '../../audio/retime';
 
 export type SplitKeep = 'both' | 'left' | 'right';
 const LABELS: Record<SplitKeep, string> = { both: 'Split', left: 'Split and remove right', right: 'Split and remove left' };
@@ -34,8 +35,9 @@ export function splitCommand({ at, keep }: { at: number; keep: SplitKeep }): Com
           used.add(rightId);
           const leftDur = t - e.startTime;
           const rightDur = e.duration - leftDur;
-          const left = { ...e, duration: leftDur, trimEnd: e.trimEnd + rightDur, origin: 'user' } as EditorElement;
-          const right = { ...e, id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + leftDur, origin: 'user' } as EditorElement;
+          const rate = e.type === 'video' || e.type === 'audio' ? rateOf(e) : 1; // timeline ticks → source ticks
+          const left = { ...e, duration: leftDur, trimEnd: e.trimEnd + Math.round(rightDur * rate), origin: 'user' } as EditorElement;
+          const right = { ...e, id: rightId, startTime: t, duration: rightDur, trimStart: e.trimStart + Math.round(leftDur * rate), origin: 'user' } as EditorElement;
           targets.push(e.id, rightId);
           if (keep !== 'right') kept.push(e.id);
           if (keep !== 'left') kept.push(rightId);

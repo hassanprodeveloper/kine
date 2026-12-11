@@ -51,6 +51,14 @@ describe('renderAudio mix', () => {
     const [w] = await run(proj([vid('1', 'big'), vid('2', 'big')]));
     expect(w![100]).toBe(32767);
   });
+  it('rate 2: the chunk lands at its timeline position (identity resample)', async () => {
+    const seen: number[] = [];
+    const spy: Resample = async (c, rate) => { seen.push(rate); return resample(c, rate); };
+    const out: Int16Array[] = [];
+    await renderAudio(proj([vid('1', 'a', { duration: TICKS_PER_SECOND / 2, retime: { rate: 2 } })]), target, source, async (pcm) => void out.push(new Int16Array(pcm)), new AbortController().signal, spy);
+    expect(seen).toEqual([2]);
+    expect(out[0]![0]).toBe(Math.round(0.4 * 32767));
+  });
   it('a muted track writes silence', async () => {
     const [w] = await run(proj([vid('1', 'a')], { muted: true }));
     expect(w!.every((s) => s === 0)).toBe(true);

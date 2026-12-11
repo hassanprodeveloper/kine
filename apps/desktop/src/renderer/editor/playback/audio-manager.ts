@@ -51,7 +51,7 @@ export class AudioManager {
         const src = await decoder.source(span.assetId).catch(() => null);
         if (gen !== this.generation) return;
         const from = span.sourceFrom / TICKS_PER_SECOND;
-        const chunks = src?.audio(from, from + (span.timelineTo - span.timelineFrom) / TICKS_PER_SECOND) ?? null;
+        const chunks = src?.audio(from, from + ((span.timelineTo - span.timelineFrom) * span.rate) / TICKS_PER_SECOND) ?? null;
         if (chunks === null) return;
         const gain = this.context.createGain();
         gain.gain.value = span.gain;
@@ -60,11 +60,12 @@ export class AudioManager {
         for await (const c of chunks) {
           if (gen !== this.generation) return;
           // Timeline time of this chunk's start, in seconds from `fromTicks`.
-          const at = startAt + (span.timelineFrom + (c.timestamp * TICKS_PER_SECOND - span.sourceFrom) - fromTicks) / TICKS_PER_SECOND;
+          const at = startAt + (span.timelineFrom + (c.timestamp * TICKS_PER_SECOND - span.sourceFrom) / span.rate - fromTicks) / TICKS_PER_SECOND;
           const node = this.context.createBufferSource();
           node.buffer = c.buffer;
+          node.playbackRate.value = span.rate;
           node.connect(gain);
-          const skip = Math.max(0, this.context.currentTime - at);
+          const skip = Math.max(0, this.context.currentTime - at) * span.rate; // buffer seconds
           if (skip >= c.duration) continue;
           node.start(Math.max(at, this.context.currentTime), skip);
           this.nodes.push(node);

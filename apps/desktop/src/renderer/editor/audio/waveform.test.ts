@@ -56,4 +56,10 @@ describe('bucketsForClip', () => {
     const half = bucketsForClip(summary, { startTime: 0, trimStart: TICKS_PER_SECOND / 2 }, 0, 100, 4, ticksPerPx);
     expect(half).toEqual([1, 0, 0, 0]);
   });
+  it('rate 2 reads twice as far into the source, 0.5 half as far', () => {
+    const bars = bucketsForClip(summary, { startTime: 0, trimStart: 0, retime: { rate: 2 } }, 0, 100, 4, ticksPerPx);
+    expect(bars).toEqual([1, 0, 0, 0]);
+    const slow = bucketsForClip(summary, { startTime: 0, trimStart: 0, retime: { rate: 0.5 } }, 0, 100, 4, ticksPerPx);
+    expect(slow).toEqual([1, 1, 1, 1]);
+  });
 });

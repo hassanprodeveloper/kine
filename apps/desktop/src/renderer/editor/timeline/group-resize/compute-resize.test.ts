@@ -14,6 +14,13 @@ describe('computeGroupResize', () => {
     expect(r.deltaTime).toBe(S);
     expect(one(r)).toMatchObject({ id: 'a', startTime: 11 * S, duration: 3 * S, trimStart: 2 * S, trimEnd: S });
   });
+  it('rate 2: a timeline delta is twice as many source ticks', () => {
+    const l = computeGroupResize({ members: [m('a', { rate: 2 })], side: 'left', deltaTime: S / 2, fps: 24 });
+    expect(one(l)).toMatchObject({ startTime: 10.5 * S, duration: 3.5 * S, trimStart: 2 * S });
+    const r = computeGroupResize({ members: [m('a', { rate: 2 })], side: 'right', deltaTime: -S / 2, fps: 24 });
+    expect(one(r)).toMatchObject({ duration: 3.5 * S, trimEnd: 2 * S });
+    expect(computeGroupResize({ members: [m('a', { rate: 2 })], side: 'right', deltaTime: 5 * S, fps: 24 }).deltaTime).toBe(S / 2);
+  });
   it('trims the right edge: duration shrinks, trimEnd grows', () => {
     const r = computeGroupResize({ members: [m('a')], side: 'right', deltaTime: -S, fps: 24 });
     expect(one(r)).toMatchObject({ startTime: 10 * S, duration: 3 * S, trimStart: S, trimEnd: 2 * S });

@@ -3,6 +3,7 @@
 // Changed: integer ticks instead of float seconds, a Kine `EditorWaveform` result, and `null` above the stored limit.
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import { TICKS_PER_SECOND, type EditorWaveform } from '@kine/schema';
+import { rateOf } from './retime';
 
 export const BUCKETS_PER_SECOND = 100;
 /** `EditorWaveformSchema` stores at most this many peaks. */
@@ -59,19 +60,21 @@ export async function summarize(chunks: AsyncIterable<WaveformChunk>, durationMs
 export interface ClipSpan {
   startTime: number;
   trimStart: number;
+  retime?: { rate: number } | undefined;
 }
 
 /**
  * The peak (0..1) of every bar over the clip's visible span: `pxStart`..`pxEnd` are px from the clip's left edge, `ticksPerPx` the zoom.
- * Source time is `trimStart + (t − startTime)` (E5-T04a adds the rate). A bar past the end of the summary is 0.
+ * Source time is `trimStart + (t − startTime) × rate` (`sourceAt`). A bar past the end of the summary is 0.
  */
 export function bucketsForClip(summary: EditorWaveform, element: ClipSpan, pxStart: number, pxEnd: number, barCount: number, ticksPerPx: number): number[] {
   const bars = Math.max(0, Math.floor(barCount));
   const perTick = BUCKETS_PER_SECOND / TICKS_PER_SECOND;
+  const rate = rateOf(element);
   const span = pxEnd - pxStart;
   return Array.from({ length: bars }, (_, b) => {
-    const from = (element.trimStart + (pxStart + (b / bars) * span) * ticksPerPx) * perTick;
-    const to = (element.trimStart + (pxStart + ((b + 1) / bars) * span) * ticksPerPx) * perTick;
+    const from = (element.trimStart + (pxStart + (b / bars) * span) * ticksPerPx * rate) * perTick;
+    const to = (element.trimStart + (pxStart + ((b + 1) / bars) * span) * ticksPerPx * rate) * perTick;
     const first = Math.max(0, Math.floor(from));
     const last = Math.min(summary.peaks.length, Math.max(first + 1, Math.ceil(to)));
     let peak = 0;

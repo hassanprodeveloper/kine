@@ -24,6 +24,12 @@ describe('trimCommand', () => {
     expect(() => EditorProjectSchema.parse(r.project)).not.toThrow();
     expect(trimCommand({ ids: ['b'], side: 'right', deltaTime: S }).label).toBe('Trim');
   });
+  it('rate 2: trimming 1 s off the right end gives 2 s of trimEnd', () => {
+    const p = project();
+    Object.assign(p.tracks.main.elements[2]!, { retime: { rate: 2 } });
+    const r = trimCommand({ ids: ['v'], side: 'right', deltaTime: -S }).apply(p, ctx)!;
+    expect(r.project.tracks.main.elements[2]).toMatchObject({ duration: S, trimEnd: 3 * S });
+  });
   it('a video cannot extend beyond its source, an image can', () => {
     const v = trimCommand({ ids: ['v'], side: 'right', deltaTime: 5 * S }).apply(project(), ctx)!;
     expect(v.project.tracks.main.elements[2]).toMatchObject({ duration: 3 * S, trimEnd: 0 });

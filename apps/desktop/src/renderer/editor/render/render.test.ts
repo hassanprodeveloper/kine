@@ -52,6 +52,11 @@ describe('resolveFrame', () => {
     expect(at(50 * F)).toEqual([['c2', 12 * F]]);
     expect(at(72 * F)).toEqual([['c3', 3 * F]]);
   });
+  it('rate 2 doubles the local time', () => {
+    const q = emptyEditorProject();
+    q.tracks.main.elements = [video('r', 0, 24 * F, { trimStart: 5 * F, retime: { rate: 2 } })];
+    expect(resolveFrame(buildRenderScene(q), 4 * F).map((n) => n.resolved?.localTime)).toEqual([13 * F]);
+  });
   it('gives the end to none', () => {
     expect(at(95 * F)).toEqual([['c3', 26 * F]]);
     expect(at(96 * F)).toEqual([]);
