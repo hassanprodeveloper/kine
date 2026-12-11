@@ -10,7 +10,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E2 | cut: 5 cards (T03 split into T03a engine / T03b renderer); order T01 → T02 → T03a → T03b → T04, all sequential (A-E2-2…A-E2-11) | |
 | E3 | cut: 8 cards (T01 split engine/renderer, T02 and T03 split logic/UI); order {T01a ∥ T01b} → T02a → {T02b ∥ T03a} → T03b → T04 → T05 (A-E3-1…A-E3-17; questions A-E3-5, A-E3-16 on defaults) | |
 | E4 | cut: 6 cards (T03 split into T03a engine / T03b main / T03c renderer); lane B beside E3: T01 → T02 → T03a → {T03b ∥ T03c} → T04 (T04 also after E3-T05) (A-E4-1…A-E4-7; question A-E4-4 on defaults) | |
-| E5 | rows listed, not cut | |
+| E5 | cut: 10 cards (T02 split into T02a doc v5 / T02b mix / T02c UI; T03 into T03a engine / T03b renderer; T04 into T04a retime / T04b import; T05 into T05a main+engine / T05b panel); T01 any time before T05a; T02a (may run beside E6-T04) → {T02b ∥ T03a} → after E6-T04: T02c → T03b → T04a → T04b → T05a → T05b (A-E5-1…A-E5-12; question A-E5-7 on defaults) | |
 | E6 | cut: 7 cards (T01 split into T01a schema / T01b render core / T01c text, sticker, graphic nodes / T01d preview and export wiring); lane B beside E3-T04/T05: T01a → T01b → T01c, then after E3-T05: T01d → T02 → T03 → T04, all sequential (A-E6-1…A-E6-11; question A-E6-6 on defaults) | |
 | E7 | rows listed, not cut | |
 | E8 | rows listed, not cut | |
@@ -60,3 +60,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E6-T02 | done | kine-builder | kine-reviewer | a7a62421 | 1 |
 | E6-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | E6-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T01 | todo | kine-researcher | kine-reviewer | | 0 |
+| E5-T02a | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T02b | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T03a | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T02c | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T03b | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T04a | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T04b | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T05a | todo | kine-builder | kine-reviewer | | 0 |
+| E5-T05b | todo | kine-builder | kine-reviewer | | 0 |
