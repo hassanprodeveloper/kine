@@ -747,6 +747,8 @@ describe('editor-effects seed (E7-T02c)', () => {
     const rect = project.tracks.overlay[0]!.elements.find((e) => e.id === 'ov-graphic')!;
     expect(rect).toMatchObject({ effects: [{ id: 'blur-1', type: 'blur', params: { intensity: 30 }, enabled: true }] });
     expect(project.background).toEqual({ type: 'blur', intensity: 10 });
+    const image = project.tracks.overlay[0]!.elements.find((e) => e.id === 'ov-image')!;
+    expect(image).toMatchObject({ masks: [{ id: 'mask-1', type: 'ellipse', params: { feather: 0, inverted: false } }] });
     const plain = EditorProjectSchema.parse(LIVE_SEEDS['editor-overlays']!.editorAssembled);
     expect(project.tracks.overlay[0]!.elements.map((e) => e.id)).toEqual(plain.tracks.overlay[0]!.elements.map((e) => e.id));
     expect(plain.background).toBeUndefined();

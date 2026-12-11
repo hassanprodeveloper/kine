@@ -1,6 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
+import { buildDefaultMask } from '../../editor/masks';
 import { hexColor } from '../../editor/render/graphics/params';
 import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
 import type { CatalogModelsResult, EditorProject, EditorWaveform, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
@@ -623,13 +624,16 @@ function editorOverlaysSeed(base: LiveSeed): LiveSeed {
   return { ...base, editorAssembled: project };
 }
 
-/** E7-T02c: `editor-overlays` plus a Blur 30 effect on the red rectangle and the film background `{type: 'blur', intensity: 10}`. */
+/** E7-T02c: `editor-overlays` plus a Blur 30 effect on the red rectangle and the film background `{type: 'blur', intensity: 10}`; E7-T03b: an ellipse mask (feather 0) on the image overlay. */
 function editorEffectsSeed(base: LiveSeed): LiveSeed {
   const project = structuredClone(base.editorAssembled);
   if (project === undefined) throw new Error('live seed: editor-effects needs the assembled project');
   const rect = project.tracks.overlay.flatMap((t) => t.elements).find((e) => e.id === 'ov-graphic');
   if (rect?.type !== 'graphic') throw new Error('live seed: editor-effects needs the rectangle');
   rect.effects = [{ id: 'blur-1', type: 'blur', params: { intensity: 30 }, enabled: true }];
+  const image = project.tracks.overlay.flatMap((t) => t.elements).find((e) => e.id === 'ov-image');
+  if (image?.type !== 'image') throw new Error('live seed: editor-effects needs the image');
+  image.masks = [buildDefaultMask('ellipse', 'mask-1')];
   project.background = { type: 'blur', intensity: 10 };
   return { ...base, editorAssembled: project };
 }

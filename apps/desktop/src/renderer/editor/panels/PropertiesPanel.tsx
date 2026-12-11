@@ -8,6 +8,7 @@ import AudioProperties from './properties/AudioProperties';
 import GraphicProperties from './properties/GraphicProperties';
 import TextProperties from './properties/TextProperties';
 import EffectsProperties, { EffectLayerProperties, FilmProperties, hasEffects } from './properties/EffectsProperties';
+import MaskProperties, { hasMask } from './properties/MaskProperties';
 import TransformProperties, { hasTransform } from './properties/TransformProperties';
 import styles from './panels.module.css';
 
@@ -42,6 +43,12 @@ export default function PropertiesPanel() {
         <Separator className={styles.sep} />
         <EffectsProperties key={`e-${el.id}`} element={el} />
         <Separator className={styles.sep} />
+        {hasMask(el) ? (
+          <>
+            <MaskProperties key={`m-${el.id}`} element={el} />
+            <Separator className={styles.sep} />
+          </>
+        ) : null}
         {el.type === 'text' ? <TextProperties key={el.id} element={el} /> : <GraphicProperties key={el.id} element={el} />}
       </div>
     );
@@ -101,6 +108,12 @@ export default function PropertiesPanel() {
           {hasEffects(el) ? (
             <>
               <EffectsProperties key={`e-${el.id}`} element={el} />
+              <Separator className={styles.sep} />
+            </>
+          ) : null}
+          {hasMask(el) ? (
+            <>
+              <MaskProperties key={`m-${el.id}`} element={el} />
               <Separator className={styles.sep} />
             </>
           ) : null}

@@ -74,6 +74,19 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `visual-node.ts`, `scene-builder.ts:168-268`, `canvas-renderer.ts` | `apps/desktop/src/renderer/editor/render/nodes/visual-node.ts`, `scene.ts`, `draw.ts` | E7-T02b | effects field, background first, layered canvas draw |
 | `commands/timeline/element/effects/*`, `timeline/placement` (effect layer) | `apps/desktop/src/renderer/editor/effects/commands.ts` | E7-T02c | add, remove, enable and params edits as pure `Command`s keyed by element and effect id; effect layer placed like `overlays/insert.ts` (A-E6-7); `setBackground` is new |
 | `effects/components/{effects-tab,assets-view}.tsx`, `background/blur.ts` | `apps/desktop/src/renderer/editor/panels/MediaPanel.tsx` (Effects tab), `apps/desktop/src/renderer/editor/panels/properties/EffectsProperties.tsx` | E7-T02c | behaviour only (add to clip, add layer, intensity 0 to 100, background blur 0 to 500 step 10, default 10); UI rebuilt from kit components |
+| `masks/utils.ts`, `masks/dimensions.ts`, `masks/builtin/box-like.ts` (rotatePoint) | `apps/desktop/src/renderer/editor/masks/geometry.ts` | E7-T03a | half-plane and line-edge helpers, min dimension, rotatePoint kept; Path2D and snapping helpers replaced by context-tracing helpers (`placeInBox`, `tracePolygon`) |
+| `masks/feather.ts`, `services/renderer/mask-feather.ts` | `apps/desktop/src/renderer/editor/masks/feather.ts` | E7-T03a | GPU feather replaced by `blur(feather x k / 2 px)` (A-E7-7) |
+| `masks/registry.ts`, `masks/types.ts` | `apps/desktop/src/renderer/editor/masks/registry.ts` | E7-T03a | registry cut to `defaultParams`, `isActive`, `drawMask`, `drawStroke`; icons, ParamDefinitions, interaction, snap and param-update dropped (A-E7-8) |
+| `masks/builtin/box-like.ts` | `apps/desktop/src/renderer/editor/masks/box-like.ts` | E7-T03a | defaults, stroke offset, box geometry; shared `defineBoxMask`; Path2D builders trace onto the context; strokes scaled by k |
+| `masks/builtin/definitions/{rectangle,cinematic-bars,ellipse,diamond,star,heart}.ts` | `apps/desktop/src/renderer/editor/masks/definitions/*.ts` | E7-T03a | path geometry unchanged; interaction/overlay/param-update dropped |
+| `masks/builtin/definitions/split.ts` | `apps/desktop/src/renderer/editor/masks/definitions/split.ts` | E7-T03a | half-plane polygon, stroke segment and gradient feather kept; Path2D replaced by context paths |
+| `masks/builtin/definitions/text.ts` | `apps/desktop/src/renderer/editor/masks/definitions/text.ts` | E7-T03a | measuring and drawing through E6 `render/text/*`; stroke text loop inlined |
+| `masks/freeform/{definition,path}.ts` | `apps/desktop/src/renderer/editor/masks/freeform/{definition,path}.ts` | E7-T03a | only local-to-box mapping, cubic path tracing, defaults, isActive and renderers; editing, parsing, segment search dropped |
+| `masks/index.ts`, `builtin/definitions/index.ts` | `apps/desktop/src/renderer/editor/masks/index.ts` | E7-T03a | registry setup and `buildDefaultMask`; no icons or uuid |
+| `services/renderer/compositor/frame-descriptor.ts:380-490` (buildMaskArtifacts) | `apps/desktop/src/renderer/editor/render/draw.ts` | E7-T03a | first mask only; GPU mask texture replaced by layer + destination-in/out; stroke layer drawn after |
+| `services/renderer/nodes/visual-node.ts` | `apps/desktop/src/renderer/editor/render/nodes/visual-node.ts` | E7-T03a | `masks` param added |
+| `commands/timeline/element/masks/*` | `apps/desktop/src/renderer/editor/masks/commands.ts` | E7-T03b | set, update and remove as pure `Command`s keyed by element id; one mask `mask-1` per element (A-E7-8) |
+| `masks/components/masks-tab.tsx` | `apps/desktop/src/renderer/editor/panels/properties/MaskProperties.tsx` | E7-T03b | behaviour only (type menu, fields per mask type, remove); UI rebuilt from kit components |
 
 ## Paths per slice
 

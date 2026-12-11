@@ -287,6 +287,30 @@ describe('Effects tab and Effects group (E7-T02c)', () => {
   });
 });
 
+describe('Mask group (E7-T03b)', () => {
+  it('Mask type Ellipse adds the fields; Invert, Width and Feather commit; None removes the mask', () => {
+    const { store, ui } = setup();
+    render(ui);
+    act(() => store.getState().select('c1'));
+    const group = () => screen.getByRole('group', { name: 'Mask' });
+    expect(group()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Mask type/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Ellipse' }));
+    const el = () => store.getState().project.tracks.main.elements.find((e) => e.id === 'c1') as { masks?: { type: string; params: Record<string, unknown> }[] };
+    expect(el().masks?.[0]).toMatchObject({ id: 'mask-1', type: 'ellipse' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Invert mask' }));
+    expect(el().masks![0]!.params['inverted']).toBe(true);
+    const width = screen.getByRole('textbox', { name: 'Width' });
+    fireEvent.change(width, { target: { value: '100' } });
+    fireEvent.blur(width);
+    expect(el().masks![0]!.params['width']).toBe(100);
+    expect(screen.getByRole('textbox', { name: 'Feather' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Stroke colour' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove mask' }));
+    expect(el().masks).toBeUndefined();
+  });
+});
+
 describe('Import audio… (E5-T04b)', () => {
   const sendWith = (result: unknown) => {
     const command = vi.fn(() => Promise.resolve(result));
