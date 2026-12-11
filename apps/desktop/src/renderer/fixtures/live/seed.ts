@@ -32,6 +32,10 @@ export interface LiveSeed {
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
+  /** E4-T04: the path `export.editor` answers (A-E4-2); `fast` when absent. */
+  editorExportPath?: 'fast' | 'render';
+  /** E4-T04: how the stub engine ends an editor export: `done` (default), `hold` (stays running until `export.cancel`) or `delivery-failed`. */
+  editorExportOutcome?: 'done' | 'hold' | 'delivery-failed';
   /** The `editor.get` answer (DL-134); the stub answers an empty project at 24 fps when absent. */
   editor?: QueryMap['editor.get']['result'];
   /** The project `editor.assemble` stores at rev 1 on the first open (E1-T02b); the stub answers `assembled:false` when absent. */
@@ -566,6 +570,18 @@ function assembledEditorProject(base: LiveSeed, opts: { placeholders: boolean } 
 /** E1-T02b: the Editor view over the full pipeline; the first `editor.assemble` stores `editorAssembled`. */
 function editorFilmSeed(base: LiveSeed): LiveSeed {
   return { ...withEditorView(base), editorAssembled: assembledEditorProject(base) };
+}
+
+/**
+ * E4-T04: `editor-film` on the render path. The fixture server cannot decode the placeholder media, so the clips are hidden and the main
+ * track is muted: the renderer then has nothing to open and the recorded render calls run from `open` to `finish`.
+ */
+function editorRenderSeed(base: LiveSeed): LiveSeed {
+  const project = structuredClone(base.editorAssembled);
+  if (project === undefined) throw new Error('live seed: editor-export-render needs the assembled project');
+  project.tracks.main.muted = true;
+  for (const e of project.tracks.main.elements) e.hidden = true;
+  return { ...base, editorAssembled: project, editorExportPath: 'render' };
 }
 
 /**
@@ -1249,6 +1265,11 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-empty': withEditorView(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
+  'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },
+  'editor-export-render': editorRenderSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
+  'editor-export-hold': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportOutcome: 'hold' },
+  'editor-export-fail': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportOutcome: 'delivery-failed' },
   'editor-generating': editorGeneratingSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E2-T03b: `editor-generating` plus two engine steps the spec releases with `__kineFixtureEditorStep()`.
   'editor-sync': editorSyncSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

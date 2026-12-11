@@ -1,9 +1,13 @@
 // Export dialog (V16-T03): the logic runs against a stubbed bridge; the view is checked as markup (no DOM in renderer unit tests).
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { EditorProject, ExportRenderApi } from '@kine/schema';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
-import { buildScope, changeDestination, loadFormats, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, retryDelivery, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
+import { runEditorRender } from '../editor/export/run-render';
+import { beginRender, buildScope, changeDestination, loadFormats, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, retryDelivery, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
+
+vi.mock('../editor/export/run-render', () => ({ runEditorRender: vi.fn() }));
 
 const stub = (answers: Record<string, unknown> = {}) => {
   const sent: { type: string; payload: unknown }[] = [];
@@ -114,5 +118,34 @@ describe('Export dialog', () => {
     await retryDelivery(b.client, 'e1', kept, 'project:p');
     expect(a.sent.at(-1)).toEqual({ type: 'export.retryDelivery', payload: { exportId: 'e1', destination: '/picked' } });
     expect(b.sent.at(-1)).toEqual({ type: 'export.retryDelivery', payload: { exportId: 'e1' } });
+  });
+
+  it('editor mode hides Scope and Scenes, has no fps, and says what it exports', () => {
+    const html = view({ mode: 'editor', format: 'mp4_h265' });
+    expect(html).toContain('Export the edited timeline as one video file.');
+    expect(html).not.toContain('Scope');
+    expect(html).not.toContain('Timeline fps');
+    expect(html).toContain('Format');
+    expect(html).toContain('MP4 H.264');
+  });
+
+  it('editor mode sends export.editor with the format and destination, and no scope', async () => {
+    const a = stub({ 'export.editor': { exportId: 'e1', path: 'render' } });
+    expect(await startExport(a.client, { mode: 'editor', scope: null, format: 'mp4_h264', destination: '/out' }, 'project:p1')).toEqual({ exportId: 'e1', path: 'render' });
+    await startExport(a.client, { mode: 'editor', scope: null, format: 'mp4_h264', destination: null }, 'project:p1');
+    expect(a.sent).toEqual([{ type: 'export.editor', payload: { format: 'mp4_h264', destination: '/out' } }, { type: 'export.editor', payload: { format: 'mp4_h264' } }]);
+  });
+
+  it('the render path calls the injected render api with the editor project; Cancel aborts it', () => {
+    const api = {} as ExportRenderApi;
+    const project = { id: 'proj' } as unknown as EditorProject;
+    const run = vi.mocked(runEditorRender);
+    run.mockResolvedValue('cancelled');
+    const r = beginRender({ api, projectId: 'p1', exportId: 'e1', project });
+    const arg = run.mock.calls[0]![0];
+    expect(arg).toMatchObject({ api, projectId: 'p1', exportId: 'e1', project });
+    expect(arg.signal.aborted).toBe(false);
+    r.abort();
+    expect(arg.signal.aborted).toBe(true);
   });
 });

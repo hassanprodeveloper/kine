@@ -2,15 +2,16 @@
 // nearest pattern `sheets/Dialog` with `k-*` classes. Opening runs nothing; Export sends `export.takes` / `export.timeline`.
 // Progress comes from the volatile `export.progress` tick (store) and the persisted `export.updated` event (project stream).
 import { useEffect, useRef, useState } from 'react';
-import type { CommandMap, Event, QueryMap } from '@kine/schema';
+import type { CommandMap, EditorProject, Event, ExportRenderApi, QueryMap } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
+import { runEditorRender } from '../editor/export/run-render';
 import { useKine } from '../store';
 import { Dialog } from '../sheets/Dialog';
 import styles from './ExportDialog.module.css';
 import { Button, Checkbox, ProgressBar, Radio, RadioGroup, Select, SelectItem, FormMessage } from '../ui/kit';
 
-export type ExportMode = 'clips' | 'timeline';
+export type ExportMode = 'clips' | 'timeline' | 'editor';
 export type ScopeKind = 'project' | 'scenes' | 'selection';
 export type ClipFormat = 'mp4_h264' | 'mp4_h265' | 'mov_prores_422' | 'mov_prores_422_hq';
 export type TimelineFormat = 'edl' | 'fcpxml';
@@ -54,17 +55,26 @@ export function loadFormats(client: Pick<ExportClient, 'query'>): Promise<readon
 
 export interface StartArgs {
   mode: ExportMode;
-  scope: NonNullable<ReturnType<typeof buildScope>>;
+  /** Unused in editor mode (the whole edited timeline is exported). */
+  scope: NonNullable<ReturnType<typeof buildScope>> | null;
   format: ClipFormat | TimelineFormat;
   destination: string | null;
 }
 
 /** Sends the one start command; the destination is omitted when none is remembered (the engine then falls back). */
-export function startExport(client: ExportClient, a: StartArgs, stream: `project:${string}`): Promise<{ exportId: string }> {
+export function startExport(client: ExportClient, a: StartArgs, stream: `project:${string}`): Promise<{ exportId: string; path?: 'fast' | 'render' }> {
   const dest = a.destination === null ? {} : { destination: a.destination };
+  if (a.mode === 'editor') return client.command('export.editor', { format: a.format as ClipFormat, ...dest }, stream);
+  if (a.scope === null) return Promise.reject(new Error('Pick what to export'));
   return a.mode === 'clips'
     ? client.command('export.takes', { scope: a.scope, format: a.format as ClipFormat, ...dest }, stream)
     : client.command('export.timeline', { scope: a.scope, format: a.format as TimelineFormat, ...dest }, stream);
+}
+
+/** Starts the render path for an editor export; `abort` is Cancel (the engine's job is cancelled by `export.cancel`). */
+export function beginRender(a: { api: ExportRenderApi; projectId: string; exportId: string; project: EditorProject }): { abort(): void; done: Promise<'done' | 'cancelled'> } {
+  const ctl = new AbortController();
+  return { abort: () => ctl.abort(), done: runEditorRender({ ...a, signal: ctl.signal }) };
 }
 
 /** Change…: the new path, or the old one when the picker is cancelled. */
@@ -118,7 +128,8 @@ export interface ExportDialogViewProps {
 }
 
 export function ExportDialogView(p: ExportDialogViewProps) {
-  const list: readonly { id: string; label: string }[] = p.mode === 'clips' ? CLIP_FORMATS : TIMELINE_FORMATS;
+  const editor = p.mode === 'editor';
+  const list: readonly { id: string; label: string }[] = p.mode === 'timeline' ? TIMELINE_FORMATS : CLIP_FORMATS;
   const running = p.job.phase === 'running';
   const scope = buildScope(p.scopeKind, p.sceneIds, p.hasSelection ? 'x' : null);
   const form = p.job.phase === 'form';
@@ -128,9 +139,10 @@ export function ExportDialogView(p: ExportDialogViewProps) {
   });
   return (
     <div className={styles['view']} data-testid="export-dialog" data-mode={p.mode} data-phase={p.job.phase}>
-      <p className="k-dialog__text">{p.mode === 'clips' ? 'Export the selected takes as video files.' : 'Export the cut as an editing timeline.'}</p>
+      <p className="k-dialog__text">{editor ? 'Export the edited timeline as one video file.' : p.mode === 'clips' ? 'Export the selected takes as video files.' : 'Export the cut as an editing timeline.'}</p>
       {form ? (
         <>
+          {editor ? null : (
           <div className={styles['field']}>
             <RadioGroup label="Scope" orientation="horizontal" value={p.scopeKind} onChange={(v) => p.onScope?.(v as ScopeKind)}>
               <Radio value="project">Whole film</Radio>
@@ -138,7 +150,8 @@ export function ExportDialogView(p: ExportDialogViewProps) {
               <Radio value="selection" isDisabled={!p.hasSelection}>Selection</Radio>
             </RadioGroup>
           </div>
-          {p.scopeKind === 'scenes' ? (
+          )}
+          {!editor && p.scopeKind === 'scenes' ? (
             <div className={styles['field']} role="group" aria-label="Scenes">
               {p.scenes.map((s) => (
                 <Checkbox key={s.id} isSelected={p.sceneIds.includes(s.id)} onChange={() => p.onScene?.(s.id)}>{`${s.no} ${s.title}`}</Checkbox>
@@ -182,7 +195,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
         {p.job.phase === 'failed' && isDeliveryFailure(p.job.error) ? <Button variant="secondary" onPress={p.onRetry}>Retry</Button> : null}
         {running ? null : <Button variant="quiet" onPress={p.onClose}>{form ? 'Cancel' : 'Close'}</Button>}
         {form ? (
-          <Button variant="primary" isDisabled={scope === null || p.busy === true || p.format === '' || p.destination === null} onPress={p.onExport}>Export</Button>
+          <Button variant="primary" isDisabled={(!editor && scope === null) || p.busy === true || p.format === '' || p.destination === null} onPress={p.onExport}>Export</Button>
         ) : null}
       </div>
     </div>
@@ -198,12 +211,16 @@ export interface ExportDialogProps {
   /** The remembered destination (app setting `lastExportDir`). */
   destination: string | null;
   fps?: number;
+  /** Editor mode: the editor document at the moment of Export (the render path draws it). */
+  editorProject?: EditorProject;
+  /** Editor mode, when `window.kine.exportRender` is absent (fixtures, tests). */
+  renderApi?: ExportRenderApi;
   /** The bridge; the live app passes none (the shared client), a test or fixture passes a stub. */
   client?: ExportClient;
   onClose(): void;
 }
 
-export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, destination: initialDest, fps = 24, client = getKine(), onClose }: ExportDialogProps) {
+export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, destination: initialDest, fps = 24, editorProject, renderApi, client = getKine(), onClose }: ExportDialogProps) {
   const stream: `project:${string}` = `project:${projectId}`;
   const [formats, setFormats] = useState<readonly FormatRow[]>([]);
   const [scopeKind, setScopeKind] = useState<ScopeKind>('project');
@@ -215,6 +232,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idRef = useRef<string | null>(null);
+  const abortRef = useRef<{ abort(): void } | null>(null);
   const unsub = useRef<(() => void) | null>(null);
   const tick = useKine((s) => (exportId === null ? undefined : (s.progress[`export.progress:${exportId}`] as { pct: number } | undefined)));
 
@@ -224,10 +242,11 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
     void loadFormats(client).then((rows) => {
       if (!live) return;
       setFormats(rows);
-      setFormat((cur) => cur || (firstAvailable(mode === 'clips' ? CLIP_FORMATS : TIMELINE_FORMATS, rows) ?? ''));
+      setFormat((cur) => cur || (firstAvailable(mode === 'timeline' ? TIMELINE_FORMATS : CLIP_FORMATS, rows) ?? ''));
     });
     return () => {
       live = false;
+      abortRef.current?.abort();
       unsub.current?.();
     };
   }, []);
@@ -240,9 +259,20 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
       setJob(jobFromUpdate(u));
     }
   };
+  /** The render path (A-E4-2): the renderer draws the frames while the engine's job shows progress. */
+  const render = (id: string): void => {
+    const api = window.kine?.exportRender ?? renderApi;
+    if (api === undefined || editorProject === undefined) {
+      setError('Rendering is not available here');
+      return;
+    }
+    const run = beginRender({ api, projectId, exportId: id, project: editorProject });
+    abortRef.current = run;
+    run.done.catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not render the film'));
+  };
   const start = (): void => {
     const scope = buildScope(scopeKind, sceneIds, selectedCardId);
-    if (scope === null || format === '') return;
+    if ((mode !== 'editor' && scope === null) || format === '') return;
     setBusy(true);
     setError(null);
     unsub.current = client.subscribe(stream, null, (f) => onFrame(f.events));
@@ -252,6 +282,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
         setExportId(r.exportId);
         setJob({ phase: 'running', pct: 0, error: null });
         setBusy(false);
+        if (mode === 'editor' && r.path === 'render') render(r.exportId);
       },
       (e: unknown) => {
         unsub.current?.();
@@ -261,6 +292,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
     );
   };
   const act = (type: 'export.cancel' | 'export.reveal'): void => {
+    if (type === 'export.cancel') abortRef.current?.abort();
     if (exportId !== null) client.command(type, { exportId }, stream).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'));
   };
   const retry = (): void => {
@@ -270,7 +302,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
   };
   const shown: JobView = job.phase === 'running' && tick !== undefined ? { ...job, pct: Math.max(job.pct, tick.pct) } : job;
   return (
-    <Dialog title={mode === 'clips' ? 'Export clips' : 'Export timeline'} onClose={onClose} width={460} dirty={shown.phase === 'running'}>
+    <Dialog title={mode === 'editor' ? 'Export film' : mode === 'clips' ? 'Export clips' : 'Export timeline'} onClose={onClose} width={460} dirty={shown.phase === 'running'}>
       <ExportDialogView
         mode={mode}
         scenes={scenes}

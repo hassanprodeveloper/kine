@@ -40,6 +40,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
   if (type === 'take.reviseEstimate') return seed.reviseEstimate;
+  if (type === 'export.formats') return { formats: ['mp4_h264', 'mp4_h265', 'mov_prores_422', 'mov_prores_422_hq', 'edl', 'fcpxml'].map((format) => ({ format, available: true })) };
   if (type === 'editor.get') return seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 };
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'lessons.list') {
@@ -180,6 +181,7 @@ export function createStubPort(seed: LiveSeed): StubPort {
   /** E2-T03b: steps sent by `step()` and not yet stored by an `editor.sync`. */
   let stepsSent = 0;
   let stepsStored = 0;
+  let editorExportId: string | null = null;
   return {
     commands,
     step() {
@@ -209,6 +211,32 @@ export function createStubPort(seed: LiveSeed): StubPort {
           const next = { id: DUPLICATED_VERSION_ID, version: Math.max(...seed.scriptVersions.map((v) => v.version)) + 1, source: 'edited' as const, sha256: 'fixture-duplicate', createdAt: from.createdAt + 1, approvedAt: null, ...(from.text !== undefined ? { text: from.text } : {}) };
           seed.scriptVersions = [...seed.scriptVersions, next];
           reply({ kind: 'result', id: m.id, ok: true, data: { versionId: next.id } });
+          return;
+        }
+        // E4-T04: `export.editor` answers the seeded path, then plays `export.updated` running → done (or held, or a delivery failure).
+        if (m.type === 'export.editor') {
+          const exportId = '01JFX0000000000000000EXPED';
+          editorExportId = exportId;
+          reply({ kind: 'result', id: m.id, ok: true, data: { exportId, path: seed.editorExportPath ?? 'fast' } });
+          const send = (state: string, progress: number, error: unknown = null): void => {
+            seq += 1;
+            reply({ kind: 'frame', stream: `project:${LIVE_PROJECT_ID}`, fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'export.updated', entityId: exportId, data: { exportId, state, progress, out_rel_path: null, error } }] });
+          };
+          const outcome = seed.editorExportOutcome ?? 'done';
+          setTimeout(() => send('running', 40), 50);
+          if (outcome === 'done') setTimeout(() => send('done', 100), 900);
+          if (outcome === 'delivery-failed') setTimeout(() => send('failed', 100, { code: 'export_destination_unwritable', message: 'The destination folder is not writable.', retryable: true, at: 0 }), 900);
+          return;
+        }
+        if (m.type === 'export.cancel' && editorExportId !== null) {
+          const id = editorExportId;
+          reply({ kind: 'result', id: m.id, ok: true, data: {} });
+          seq += 1;
+          reply({ kind: 'frame', stream: `project:${LIVE_PROJECT_ID}`, fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'export.updated', entityId: id, data: { exportId: id, state: 'cancelled', progress: 40, out_rel_path: null, error: null } }] });
+          return;
+        }
+        if (m.type === 'export.retryDelivery' || m.type === 'export.reveal') {
+          reply({ kind: 'result', id: m.id, ok: true, data: {} });
           return;
         }
         // Export film folder… (DL-101 (4), V16-T05): the picker answers a folder and the copy answers its delivered folder.

@@ -23,6 +23,20 @@ function install(name: string): boolean {
   const port = createStubPort(seed);
   const w = window as unknown as { kine: StubPort; __kineFixtureCommands?: StubPort['commands']; __kineFixtureEditorStep?: () => void };
   w.kine = port;
+  // E4-T04: the render path's six calls, recorded here; the fixture has no encoder behind them.
+  if (seed.editorExportPath === 'render') {
+    const calls: string[] = [];
+    (window as unknown as { __kineFixtureRenderCalls: string[] }).__kineFixtureRenderCalls = calls;
+    const rec = (name: string, answer?: unknown) => (): Promise<unknown> => (calls.push(name), Promise.resolve(answer));
+    (port as unknown as { exportRender: unknown }).exportRender = {
+      open: rec('open', { width: 2, height: 2, fps: 24, durationFrames: 1, sampleRate: 48000, channels: 2 }),
+      writeAudio: rec('writeAudio'),
+      startVideo: rec('startVideo'),
+      writeFrame: rec('writeFrame'),
+      finish: rec('finish'),
+      abort: rec('abort'),
+    };
+  }
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
   // E2-T03b: a behavior spec releases the next seeded engine step here.

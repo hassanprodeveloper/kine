@@ -1,9 +1,11 @@
 // Editor view shell (DL-134 (3)): a kit toolbar, the Media, Preview, Properties panels and the Timeline. The container creates the editor
 // store, loads it (`editor.get`, first-open `editor.assemble`) and fills the four panel slots; later cards change only their slot file.
 // `EditorScreenView` reads the slots from the store provider; the state is only what the frame shows.
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { getKine } from '../kine';
+import { useKine } from '../store';
+import { ExportDialog } from '../export/ExportDialog';
 import { Delayed } from '../app/useDelayedFlag';
 import { Redo2, Undo2 } from 'lucide-react';
 import { actionForKey, isTypingTarget, shortcutCaps } from '../canvas/live/keys';
@@ -12,7 +14,8 @@ import styles from './EditorScreen.module.css';
 import MediaPanel from './panels/MediaPanel';
 import PropertiesPanel from './panels/PropertiesPanel';
 import PreviewPanel from './preview/PreviewPanel';
-import { EditorStoreProvider } from './store/context';
+import { EditorStoreProvider, useEditorStore } from './store/context';
+import { allElements } from './store/selectors';
 import { createEditorStore } from './store/editor-store';
 import Offers from './sync/Offers';
 import RebuildDialog from './sync/RebuildDialog';
@@ -32,6 +35,27 @@ export interface EditorScreenViewProps {
   /** Set when a user edit could not be saved; shows "Changes not saved" with Retry above the timeline. */
   saveError?: string | null;
   onRetrySave?(): void;
+  /** The project the toolbar "Export" button exports; absent in the loading frame and in view-only tests. */
+  projectId?: string;
+}
+
+/** "Export" (DL-134 (7), A-E4-7): opens the export dialog in editor scope; disabled while the timeline has nothing to draw. */
+function ExportEntry({ projectId }: { projectId: string }) {
+  const store = useEditorStore();
+  const project = useStore(store, (s) => s.project);
+  const fps = useStore(store, (s) => s.fps);
+  const lastExportDir = useKine((s) => s.app.settings?.lastExportDir ?? null);
+  const [open, setOpen] = useState(false);
+  const empty = !allElements(project).some((e) => e.type !== 'placeholder');
+  return (
+    <>
+      <TooltipTrigger isDisabled={!empty}>
+        <Button variant="secondary" size="sm" isDisabled={empty} onPress={() => setOpen(true)}>Export</Button>
+        <Tooltip>Nothing to export yet</Tooltip>
+      </TooltipTrigger>
+      {open ? <ExportDialog mode="editor" projectId={projectId} scenes={[]} destination={lastExportDir} fps={fps} editorProject={project} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }
 
 function HistoryButton({ label, action, icon, disabled, onPress }: { label: string; action: 'undo' | 'redo'; icon: typeof Undo2; disabled: boolean; onPress(): void }) {
@@ -54,7 +78,7 @@ function Panel({ label, className, children }: { label: string; className: strin
   );
 }
 
-export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, history, saveError, onRetrySave }: EditorScreenViewProps) {
+export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, history, saveError, onRetrySave, projectId }: EditorScreenViewProps) {
   const ready = state.kind === 'ready';
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (history === undefined || isTypingTarget(e.target)) return;
@@ -75,6 +99,7 @@ export function EditorScreenView({ state, toolbarStart, onRetry, onEscape, histo
           </>
         )}
         {ready ? <RebuildDialog /> : null}
+        {ready && projectId !== undefined ? <ExportEntry projectId={projectId} /> : null}
       </Toolbar>
       <div className={styles.middle}>
         <Panel label="Media" className={styles.media}>{ready ? <MediaPanel /> : <Text className={styles.quiet}>No media yet</Text>}</Panel>
@@ -122,7 +147,7 @@ export default function EditorScreen({ projectId, toolbarStart }: { projectId: s
   const state: EditorScreenState = status === 'error' ? { kind: 'error', message: error ?? 'Could not load the editor' } : { kind: status };
   return (
     <EditorStoreProvider store={store}>
-      <EditorScreenView state={state} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)}
+      <EditorScreenView state={state} projectId={projectId} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)}
         history={{ canUndo, canRedo, onUndo: () => store.getState().undo(), onRedo: () => store.getState().redo() }}
         saveError={saveError}
         onRetrySave={() => store.getState().retrySave()}
