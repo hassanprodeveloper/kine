@@ -86,3 +86,4 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E8-T02a | done | kine-builder | kine-reviewer | 4ada70bc | 2 |
 | E8-T01d | todo | kine-builder | kine-reviewer | | 0 |
 | E8-T02b | todo | kine-builder | kine-reviewer | | 0 |
+| EX-F01 | todo | kine-builder | kine-reviewer | | 0 |
