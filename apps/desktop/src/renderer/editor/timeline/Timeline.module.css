@@ -87,10 +87,20 @@
   height: var(--spacing-6);
 }
 
-/* A muted or hidden track dims its lane (token opacity). */
-.lane[data-muted],
-.lane[data-hidden] {
+/* A muted or hidden track dims its clips' thumbnails and edge, not the name: the clips stay live controls, so the name keeps 4.5:1 (E3-F01). */
+.lane[data-muted] .strip,
+.lane[data-hidden] .strip {
   opacity: 0.5;
+}
+
+.lane[data-muted] .clip,
+.lane[data-hidden] .clip {
+  border-color: var(--border);
+}
+
+.lane[data-muted] .clipName,
+.lane[data-hidden] .clipName {
+  color: var(--text-secondary);
 }
 
 .lane {
