@@ -1,9 +1,9 @@
-// Export audio (E4-T03c, A-E4-5): the audio of the element the preview draws (topmost visible video, A-E3-13, `playback/resolve.ts`), unmuted, as s16le 48 kHz stereo, one window at a time.
+// Export audio (E4-T03c, E5-T02b, A-E5-3): every audible element (`audio/mix.ts`, the same rule as the preview), samples x gain summed, then clamped; as s16le 48 kHz stereo, one window at a time.
 // Spans with no audio are silence. `write` is awaited per window (backpressure).
 import { RENDER_CHANNELS, RENDER_SAMPLE_RATE, type RenderTarget } from '@kine/schema';
 import { TICKS_PER_SECOND, type EditorProject } from '@kine/schema';
 import type { AudioChunk, ClipSource } from '../playback/decoder';
-import { clipAt } from '../playback/resolve';
+import { audioSpans } from '../audio/mix';
 import { audioWindows } from './frames';
 
 /** One chunk as 48 kHz stereo planar floats. */
@@ -23,14 +23,6 @@ export const offlineResample: Resample = async ({ buffer }) => {
   return [out.getChannelData(0).slice(), out.getChannelData(1).slice()];
 };
 
-function boundaries(project: EditorProject, from: number, to: number): number[] {
-  const set = new Set<number>([from, to]);
-  for (const e of project.tracks.main.elements) {
-    for (const t of [e.startTime, e.startTime + e.duration]) if (t > from && t < to) set.add(t);
-  }
-  return [...set].sort((a, b) => a - b);
-}
-
 export async function renderAudio(
   project: EditorProject,
   target: RenderTarget,
@@ -46,18 +38,13 @@ export async function renderAudio(
     const n = sampleAt(wTo) - base;
     const left = new Float32Array(n);
     const right = new Float32Array(n);
-    const bounds = boundaries(project, wFrom, wTo);
-    for (let k = 0; k + 1 < bounds.length; k++) {
-      const a = bounds[k]!;
-      const b = bounds[k + 1]!;
-      const hit = clipAt(project, a);
-      if (hit === null || hit.element.type !== 'video' || hit.element.muted || project.tracks.main.muted) continue;
-      const src = await source(hit.element.assetId);
-      const srcFrom = hit.sourceTime / TICKS_PER_SECOND;
-      const chunks = src.audio(srcFrom, srcFrom + (b - a) / TICKS_PER_SECOND);
+    for (const span of audioSpans(project, wFrom, wTo)) {
+      const src = await source(span.assetId);
+      const srcFrom = span.sourceFrom / TICKS_PER_SECOND;
+      const chunks = src.audio(srcFrom, srcFrom + (span.timelineTo - span.timelineFrom) / TICKS_PER_SECOND);
       if (chunks === null) continue;
-      const lo = sampleAt(a) - base;
-      const hi = sampleAt(b) - base;
+      const lo = sampleAt(span.timelineFrom) - base;
+      const hi = sampleAt(span.timelineTo) - base;
       for await (const chunk of chunks) {
         signal.throwIfAborted();
         const [l, r] = await resample(chunk);
@@ -65,8 +52,8 @@ export async function renderAudio(
         for (let j = Math.max(0, lo - start); j < l.length; j++) {
           const at = start + j;
           if (at >= hi) break;
-          left[at] = l[j]!;
-          right[at] = r[j]!;
+          left[at]! += l[j]! * span.gain;
+          right[at]! += r[j]! * span.gain;
         }
       }
     }

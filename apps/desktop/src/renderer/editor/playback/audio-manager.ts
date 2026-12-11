@@ -1,14 +1,15 @@
 // Audio for the preview (E1-T04): one AudioContext, whose currentTime is the playback clock.
 // Ported from opencut-classic (pinned cf5e79e9) apps/web/src/core/managers/audio-manager.ts, reduced: it schedules the decoded buffers of the
-// main-track video clips from a timeline time on (no gain nodes, no overlay or audio tracks, no mixing until E3/E5).
+// audible elements from a timeline time on (E5-T02b, A-E5-3: every audible element of every track at once, each through its own GainNode).
 // MIT, Copyright 2025-2026 OpenCut. See licenses/opencut-classic/README.md.
 import { TICKS_PER_SECOND, type EditorProject } from '@kine/schema';
 import type { PlaybackDecoder } from './decoder';
-import { clipAt } from './resolve';
+import { audioSpans } from '../audio/mix';
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private nodes: AudioBufferSourceNode[] = [];
+  private gains: GainNode[] = [];
   private generation = 0;
 
   /** Created on first use (play), so a screen that never plays holds no audio device. */
@@ -34,38 +35,42 @@ export class AudioManager {
       }
     }
     this.nodes = [];
+    for (const g of this.gains) g.disconnect();
+    this.gains = [];
   }
 
-  /** Schedule the audio of every clip from `fromTicks`; the timeline time `fromTicks` plays at context time `startAt`. */
+  /** Schedule the audio of every audible element from `fromTicks`; the timeline time `fromTicks` plays at context time `startAt`. */
   async begin(project: EditorProject, decoder: PlaybackDecoder, fromTicks: number, startAt: number): Promise<void> {
     this.stop();
     const gen = this.generation;
-    let t = fromTicks;
-    for (;;) {
-      const hit = clipAt(project, t);
-      if (hit === null || gen !== this.generation) return;
-      const el = hit.element;
-      const clipEnd = el.startTime + el.duration;
-      if (el.type === 'video' && !el.muted && !hit.track.muted) {
-        const src = await decoder.source(el.assetId).catch(() => null);
-        const chunks = src?.audio(hit.sourceTime / TICKS_PER_SECOND, (el.trimStart + el.duration) / TICKS_PER_SECOND) ?? null;
-        if (chunks !== null) {
-          for await (const c of chunks) {
-            if (gen !== this.generation) return;
-            // Timeline time of this chunk's start, in seconds from `fromTicks`.
-            const at = startAt + (el.startTime + (c.timestamp * TICKS_PER_SECOND - el.trimStart) - fromTicks) / TICKS_PER_SECOND;
-            const node = this.context.createBufferSource();
-            node.buffer = c.buffer;
-            node.connect(this.context.destination);
-            const skip = Math.max(0, this.context.currentTime - at);
-            if (skip >= c.duration) continue;
-            node.start(Math.max(at, this.context.currentTime), skip);
-            this.nodes.push(node);
-          }
+    const end = project.tracks.main.elements.reduce((m, e) => Math.max(m, e.startTime + e.duration), 0);
+    const all = [...project.tracks.overlay, ...project.tracks.audio].flatMap((t) => t.elements);
+    const last = all.reduce((m, e) => Math.max(m, e.startTime + e.duration), end);
+    await Promise.all(
+      audioSpans(project, fromTicks, last).map(async (span) => {
+        const src = await decoder.source(span.assetId).catch(() => null);
+        if (gen !== this.generation) return;
+        const from = span.sourceFrom / TICKS_PER_SECOND;
+        const chunks = src?.audio(from, from + (span.timelineTo - span.timelineFrom) / TICKS_PER_SECOND) ?? null;
+        if (chunks === null) return;
+        const gain = this.context.createGain();
+        gain.gain.value = span.gain;
+        gain.connect(this.context.destination);
+        this.gains.push(gain);
+        for await (const c of chunks) {
+          if (gen !== this.generation) return;
+          // Timeline time of this chunk's start, in seconds from `fromTicks`.
+          const at = startAt + (span.timelineFrom + (c.timestamp * TICKS_PER_SECOND - span.sourceFrom) - fromTicks) / TICKS_PER_SECOND;
+          const node = this.context.createBufferSource();
+          node.buffer = c.buffer;
+          node.connect(gain);
+          const skip = Math.max(0, this.context.currentTime - at);
+          if (skip >= c.duration) continue;
+          node.start(Math.max(at, this.context.currentTime), skip);
+          this.nodes.push(node);
         }
-      }
-      t = clipEnd;
-    }
+      }),
+    );
   }
 
   dispose(): void {
