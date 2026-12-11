@@ -5,6 +5,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import { kineStore } from '../../store';
 import { IconButton, Text, Toolbar } from '../../ui/kit';
+import { clipAt } from '../playback/resolve';
 import { PlaybackManager, type StoreLike } from '../playback/playback-manager';
 import { useEditor } from '../store/context';
 import type { EditorState } from '../store/editor-store';
@@ -68,13 +69,15 @@ export default function PreviewPanel() {
     return () => document.removeEventListener('keydown', onKey);
   }, [empty]);
 
+  const hit = clipAt(project, currentTime);
+  const drawnAsset = hit !== null && 'assetId' in hit.element ? hit.element.assetId : '';
   const height = Math.round(WIDTH / aspect);
   return (
     <div className={styles.root}>
       {empty ? <Text className={styles.quiet}>Nothing to play yet</Text> : null}
       <div className={styles.well}>
         <div className={styles.stage} style={{ '--aspect': String(aspect) } as CSSProperties}>
-          <canvas ref={canvasRef} role="img" aria-label="Preview" width={WIDTH} height={height} className={styles.canvas} data-frame-time="0" />
+          <canvas ref={canvasRef} role="img" aria-label="Preview" width={WIDTH} height={height} className={styles.canvas} data-frame-time="0" data-frame-asset={drawnAsset} />
         </div>
       </div>
       <Toolbar aria-label="Playback" className={styles.transport}>

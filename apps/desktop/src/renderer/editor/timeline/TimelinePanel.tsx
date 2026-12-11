@@ -1,10 +1,10 @@
 // Timeline panel (E1-T03, DL-134 (2), (4)): the assembled film, read-only. Ruler with timecodes and scene flags, the main track with
 // clip blocks, the playhead, zoom (slider, Fit, keys) and horizontal scroll. Editing is E3. Logic ported in this folder; parts are kit and tokens.
-import { ArrowLeftToLine, Magnet, Maximize2, Scissors, Trash2 } from 'lucide-react';
+import { ArrowLeftToLine, Magnet, Maximize2, Plus, Scissors, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { kineStore } from '../../store';
-import { IconButton, Slider, Text, ToggleButton } from '../../ui/kit';
+import { IconButton, MenuItem, Menu, MenuTrigger, Slider, Text, ToggleButton } from '../../ui/kit';
 import { ICON } from '../../ui/icon';
 import { useEditor, useEditorStore } from '../store/context';
 import { allElements, clipCount, projectDuration, sceneOf } from '../store/selectors';
@@ -18,6 +18,7 @@ import { ticksPerFrame } from '@kine/schema';
 import { SnapLine } from './SnapLine';
 import { TimelineClip } from './TimelineClip';
 import { TimelinePlayhead } from './TimelinePlayhead';
+import { TrackHeader } from './TrackHeader';
 import { TimelineRuler } from './TimelineRuler';
 import { clampZoom, fitZoom, sliderToZoom, timeToX, zoomIn, zoomOut, zoomToSlider } from './geometry';
 import { FIT_GUTTER_PX, LABELS_COLUMN_WIDTH_PX, TRACK_GAP_PX } from './layout';
@@ -186,6 +187,7 @@ export default function TimelinePanel() {
     else if (k === 'q') st.split('right');
     else if (k === 'w') st.split('left');
     else if (k === 'r') st.setRipple(!st.ripple);
+    else if (k === 'm') st.toggleMarkerAtPlayhead();
     else if (e.key === 'Backspace' || e.key === 'Delete') deleteAndRefocus();
     else if (e.key === '=' || e.key === '+') applyZoom(zoomIn(zoom, fit));
     else if (e.key === '-') applyZoom(zoomOut(zoom, fit));
@@ -202,6 +204,7 @@ export default function TimelinePanel() {
     return markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? null;
   };
   const sceneMarkers = markers.filter((m) => m.sceneId !== null).sort((a, b) => a.time - b.time);
+  const userMarkers = markers.filter((m) => m.sceneId === null).sort((a, b) => a.time - b.time);
 
   if (n === 0) return <Text className={styles.empty}>The timeline fills with the film&apos;s clips</Text>;
 
@@ -219,6 +222,13 @@ export default function TimelinePanel() {
           formatOptions={{ style: 'percent', maximumFractionDigits: 0 }}
         />
         <IconButton icon={Maximize2} aria-label="Fit" onPress={() => applyZoom(fit)} />
+        <MenuTrigger>
+          <IconButton icon={Plus} aria-label="Add track" />
+          <Menu onAction={(key) => store.getState().addTrack(key === 'audio' ? 'audio' : 'overlay')}>
+            <MenuItem id="overlay">Overlay track</MenuItem>
+            <MenuItem id="audio">Audio track</MenuItem>
+          </Menu>
+        </MenuTrigger>
         <ToggleButton aria-label="Snapping" variant="quiet" data-icon-only="" isSelected={snapping} onChange={(on) => store.getState().setSnapping(on)}>
           <Magnet size={ICON.size} strokeWidth={ICON.strokeWidth} aria-hidden />
         </ToggleButton>
@@ -244,7 +254,7 @@ export default function TimelinePanel() {
         <div className={styles.content} style={{ width: LABELS_COLUMN_WIDTH_PX + laneWidth }}>
           <div className={styles.row}>
             <div className={styles.head} />
-            <TimelineRuler zoom={zoom} fps={fps} duration={duration} markers={sceneMarkers} from={scrollLeft - OVERSCAN_PX} to={scrollLeft + laneViewport + OVERSCAN_PX} seek={seekController} width={laneWidth} />
+            <TimelineRuler zoom={zoom} fps={fps} duration={duration} markers={sceneMarkers} userMarkers={userMarkers} onSeekTo={seek} from={scrollLeft - OVERSCAN_PX} to={scrollLeft + laneViewport + OVERSCAN_PX} seek={seekController} width={laneWidth} />
           </div>
           <div className={styles.row}>
             <div className={styles.head} />
@@ -261,10 +271,8 @@ export default function TimelinePanel() {
           </div>
           {tracks.map((t, index) => (
             <div key={t.id} className={styles.row}>
-              <div className={styles.head}>
-                <Text>{t === project.tracks.main ? 'Main' : t.name}</Text>
-              </div>
-              <div data-track-row={index} className={`${styles.lane} ${styles.track}`} style={{ width: laneWidth }}>
+              <TrackHeader track={t} removable={t !== project.tracks.main} onMute={() => store.getState().toggleTrackMute(t.id)} onHide={() => store.getState().toggleTrackHidden(t.id)} onRemove={() => { store.getState().removeTrack(t.id); scrollRef.current?.focus(); }} />
+              <div data-track-row={index} data-muted={t.muted || undefined} data-hidden={t.hidden || undefined} className={`${styles.lane} ${styles.track}`} style={{ width: laneWidth }}>
                 {t.elements.map((el) =>
                   el.type === 'placeholder' ? (
                     <Placeholder key={el.id} element={el} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedIds.includes(el.id)} onSelect={select} />

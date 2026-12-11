@@ -6,6 +6,8 @@ import { createCommandManager } from '../commands/manager';
 import { applyPatch, type ProjectPatch } from '../commands/patch';
 import type { Command } from '../commands/types';
 import { deleteCommand } from '../timeline/ops/delete';
+import { toggleMarkerCommand } from '../timeline/ops/markers';
+import { addTrackCommand, removeTrackCommand, toggleTrackHiddenCommand, toggleTrackMuteCommand } from '../timeline/ops/tracks';
 import { splitCommand, type SplitKeep } from '../timeline/ops/split';
 import { trimCommand } from '../timeline/ops/trim';
 import type { ResizeSide } from '../timeline/group-resize/types';
@@ -58,6 +60,13 @@ export interface EditorState {
   /** Splits the selection (or every visible clip) at `currentTime` (E3-T03b). */
   split(keep: SplitKeep): void;
   deleteSelected(): void;
+  /** Track and marker edits (E3-T04, A-E3-13, A-E3-14): one undoable command each. */
+  addTrack(kind: 'overlay' | 'audio'): void;
+  removeTrack(trackId: string): void;
+  toggleTrackMute(trackId: string): void;
+  toggleTrackHidden(trackId: string): void;
+  /** Adds or removes a user marker at the playhead. */
+  toggleMarkerAtPlayhead(): void;
   /** `deltaTime` moves the dragged edge: positive is right. */
   trim(ids: readonly string[], side: ResizeSide, deltaTime: number): void;
   seek(ticks: number): void;
@@ -237,6 +246,11 @@ export function createEditorStore(client: Pick<KineClient, 'query' | 'command'>,
     deleteSelected() {
       if (get().selectedIds.length > 0) get().execute(deleteCommand());
     },
+    addTrack: (kind) => get().execute(addTrackCommand(kind)),
+    removeTrack: (trackId) => get().execute(removeTrackCommand(trackId)),
+    toggleTrackMute: (trackId) => get().execute(toggleTrackMuteCommand(trackId)),
+    toggleTrackHidden: (trackId) => get().execute(toggleTrackHiddenCommand(trackId)),
+    toggleMarkerAtPlayhead: () => get().execute(toggleMarkerCommand(get().currentTime)),
     trim: (ids, side, deltaTime) => get().execute(trimCommand({ ids, side, deltaTime })),
     seek(ticks) {
       const { project, fps } = get();

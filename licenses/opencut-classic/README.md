@@ -42,6 +42,9 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `ripple/{shift,diff,apply}.ts` | `.../timeline/ripple/*` | E3-T03a | coverage-based diff over main, overlay and audio |
 | `core/managers/commands.ts` (`applyRippleIfEnabled`) | `.../commands/manager.ts` (`rippleEnabled`) | E3-T03b | ripple runs inside `execute`, before the diff, so it is one history entry; moves and nudges skip it |
 | `timeline/controllers/resize-controller.ts`, `timeline/hooks/use-timeline-resize.ts` | `.../timeline/resize-interaction.ts` | E3-T03b | one dragged edge; the clamp is the trim command run on a copy; snap through the E3-T02a sources; commit one trim on release, cancel on Escape |
+| `commands/timeline/track/{add-track,remove-track,toggle-track-mute,toggle-track-visibility}.ts`, `timeline/track-capabilities.ts` | `.../timeline/ops/tracks.ts` | E3-T04 | pure `Command`s; overlay on top, audio at the end; main cannot be removed; removing a track records exclusions for linked clips |
+| `commands/scene/{toggle-bookmark,remove-bookmark}.ts`, `timeline/bookmarks/utils.ts` | `.../timeline/ops/markers.ts` | E3-T04 | pure `Command`s; user markers have `sceneId: null`, `marker-<n>` ids; scene markers are refused |
+| `services/renderer/scene-builder.ts` | `.../preview/scene-builder.ts`, `.../playback/resolve.ts` | E3-T04 | main and overlay tracks, bottom to top; hidden tracks and elements skipped |
 
 ## Paths per slice
 

@@ -360,3 +360,38 @@ describe('editor store edits (E3-T01b, A-E3-4)', () => {
     expect(s.getState().canUndo).toBe(false);
   });
 });
+
+describe('editor store tracks and markers (E3-T04, A-E3-13, A-E3-14)', () => {
+  async function ready() {
+    const f = fake(1, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    return s;
+  }
+  it('add, mute, hide and remove a track are each one undoable edit', async () => {
+    const s = await ready();
+    s.getState().addTrack('overlay');
+    s.getState().addTrack('audio');
+    expect(s.getState().project.tracks.overlay.map((t) => t.id)).toEqual(['overlay-1']);
+    s.getState().toggleTrackMute('main');
+    s.getState().toggleTrackHidden('overlay-1');
+    expect(s.getState().project.tracks.main.muted).toBe(true);
+    expect(s.getState().project.tracks.overlay[0]!.hidden).toBe(true);
+    s.getState().removeTrack('overlay-1');
+    expect(s.getState().project.tracks.overlay).toEqual([]);
+    s.getState().undo();
+    expect(s.getState().project.tracks.overlay).toHaveLength(1);
+    s.getState().removeTrack('main');
+    expect(s.getState().project.tracks.main.id).toBe('main');
+  });
+  it('M toggles a user marker at the playhead; undo restores', async () => {
+    const s = await ready();
+    s.getState().seek(120000);
+    s.getState().toggleMarkerAtPlayhead();
+    expect(s.getState().project.markers.filter((m) => m.sceneId === null).map((m) => m.time)).toEqual([120000]);
+    s.getState().toggleMarkerAtPlayhead();
+    expect(s.getState().project.markers.filter((m) => m.sceneId === null)).toEqual([]);
+    s.getState().undo();
+    expect(s.getState().project.markers.filter((m) => m.sceneId === null)).toHaveLength(1);
+  });
+});

@@ -2,6 +2,8 @@
 import type { EditorFps, EditorProject } from '@kine/schema';
 import { TICKS_PER_SECOND, formatTimecode } from '@kine/schema';
 import { useMemo, type PointerEvent as ReactPointerEvent } from 'react';
+import { Flag } from 'lucide-react';
+import { IconButton } from '../../ui/kit';
 import styles from './Timeline.module.css';
 import { pxPerSecond, rulerConfig, timeToX } from './geometry';
 import { TICK_LABEL_WIDTH_PX } from './layout';
@@ -13,6 +15,9 @@ export interface TimelineRulerProps {
   /** Ticks. */
   duration: number;
   markers: readonly EditorProject['markers'][number][];
+  /** User markers (`sceneId: null`): flag buttons; press seeks (A-E3-14). */
+  userMarkers: readonly EditorProject['markers'][number][];
+  onSeekTo(time: number): void;
   /** Pixel window to draw (scroll position and viewport, with overscan). */
   from: number;
   to: number;
@@ -20,7 +25,7 @@ export interface TimelineRulerProps {
   width: number;
 }
 
-export function TimelineRuler({ zoom, fps, duration, markers, from, to, seek, width }: TimelineRulerProps) {
+export function TimelineRuler({ zoom, fps, duration, markers, userMarkers, onSeekTo, from, to, seek, width }: TimelineRulerProps) {
   const ticks = useMemo(() => {
     const { labelIntervalSeconds, tickIntervalSeconds } = rulerConfig(zoom, fps);
     const pps = pxPerSecond(zoom);
@@ -66,6 +71,19 @@ export function TimelineRuler({ zoom, fps, duration, markers, from, to, seek, wi
       ))}
       {markers.map((m) => (
         <span key={m.id} aria-hidden className={styles.flag} data-testid="timeline-flag" style={{ left: timeToX(m.time, zoom) }} />
+      ))}
+      {userMarkers.map((m) => (
+        <IconButton
+          key={m.id}
+          icon={Flag}
+          size="sm"
+          className={styles.marker}
+          data-testid="timeline-marker"
+          aria-label={`${m.label}, ${formatTimecode(m.time, fps)}`}
+          style={{ left: timeToX(m.time, zoom) }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onPress={() => onSeekTo(m.time)}
+        />
       ))}
     </div>
   );

@@ -24,7 +24,7 @@
   min-height: 0;
   min-width: 0;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto; /* five or more tracks scroll (E3-T04) */
   background: var(--surface-inset);
   border: 1px solid var(--border); /* kine-allow: hairline */
   border-radius: var(--radius-sm);
@@ -54,7 +54,10 @@
   left: 0;
   z-index: 3;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--spacing-1);
   flex: none;
   box-sizing: border-box;
   width: calc(var(--spacing-1) * 28);
@@ -63,6 +66,31 @@
   border-right: 1px solid var(--border); /* kine-allow: hairline */
   color: var(--text-secondary);
   font-size: var(--kit-font-size-sm);
+}
+
+.trackName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headControls {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+/* The kit ToggleButton has no small size: the header controls are 24 px (--spacing-6) like the kit's small icon button, so three fit the 112 px column. */
+.headControls.headControls > [data-icon-only][data-icon-only] {
+  width: var(--spacing-6);
+  height: var(--spacing-6);
+}
+
+/* A muted or hidden track dims its lane (token opacity). */
+.lane[data-muted],
+.lane[data-hidden] {
+  opacity: 0.5;
 }
 
 .lane {
@@ -112,6 +140,20 @@
   width: 2px;
   background: var(--brand-mark);
   pointer-events: none;
+}
+
+/* A user marker: a kit icon button centred on its time in the ruler row. Press seeks (A-E3-14). */
+.marker {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  transform: translateX(-50%);
+  color: var(--brand-mark);
+}
+
+.marker:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .scenes {

@@ -42,3 +42,33 @@ describe('nextClip', () => {
     expect(nextClip(film(), 48 * F)).toBeNull();
   });
 });
+
+describe('layering (A-E3-13)', () => {
+  const overlay = (hidden = false) => ({ id: 'overlay-1', name: 'Overlay 1', muted: false, hidden, elements: [clip('o1', 10 * F, 20 * F)] });
+  it('picks the overlay over main and falls back to main outside it', () => {
+    const p = film();
+    p.tracks.overlay = [overlay()];
+    expect(clipAt(p, 20 * F)).toMatchObject({ element: { id: 'o1' }, track: { id: 'overlay-1' }, sourceTime: 10 * F });
+    expect(clipAt(p, 5 * F)?.element.id).toBe('c1');
+    expect(clipAt(p, 30 * F)?.element.id).toBe('c1');
+  });
+  it('index 0 is on top', () => {
+    const p = film();
+    p.tracks.overlay = [{ ...overlay(), id: 'overlay-2', elements: [clip('top', 0, 48 * F)] }, overlay()];
+    expect(clipAt(p, 20 * F)?.element.id).toBe('top');
+  });
+  it('a hidden overlay track falls through to main; a hidden main element is skipped', () => {
+    const p = film();
+    p.tracks.overlay = [overlay(true)];
+    expect(clipAt(p, 20 * F)?.element.id).toBe('c1');
+    p.tracks.main.elements[0]!.hidden = true;
+    expect(clipAt(p, 20 * F)).toBeNull();
+  });
+  it('nextClip looks across visible tracks', () => {
+    const p = film();
+    p.tracks.overlay = [overlay()];
+    expect(nextClip(p, 0)?.id).toBe('o1');
+    p.tracks.overlay[0]!.hidden = true;
+    expect(nextClip(p, 0)?.id).toBe('c2');
+  });
+});

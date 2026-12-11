@@ -46,7 +46,7 @@ export class AudioManager {
       if (hit === null || gen !== this.generation) return;
       const el = hit.element;
       const clipEnd = el.startTime + el.duration;
-      if (el.type === 'video' && !el.muted) {
+      if (el.type === 'video' && !el.muted && !hit.track.muted) {
         const src = await decoder.source(el.assetId).catch(() => null);
         const chunks = src?.audio(hit.sourceTime / TICKS_PER_SECOND, (el.trimStart + el.duration) / TICKS_PER_SECOND) ?? null;
         if (chunks !== null) {
