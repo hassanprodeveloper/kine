@@ -80,7 +80,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E7-T03b | todo | kine-builder | kine-reviewer | | 0 |
 | E7-T04a | todo | kine-builder | kine-reviewer | | 0 |
 | E7-T04b | todo | kine-builder | kine-reviewer | | 0 |
-| E8-T01a | todo | kine-researcher | kine-reviewer | | 0 |
+| E8-T01a | done | kine-researcher (parent-dispatched) | parent | research | 1 |
 | E8-T01b | todo | kine-builder | kine-reviewer | | 0 |
 | E8-T01c | todo | kine-builder | kine-reviewer | | 0 |
 | E8-T02a | todo | kine-builder | kine-reviewer | | 0 |
