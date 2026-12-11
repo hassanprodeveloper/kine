@@ -13,7 +13,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E5 | cut: 10 cards (T02 split into T02a doc v5 / T02b mix / T02c UI; T03 into T03a engine / T03b renderer; T04 into T04a retime / T04b import; T05 into T05a main+engine / T05b panel); T01 any time before T05a; T02a (may run beside E6-T04) → {T02b ∥ T03a} → after E6-T04: T02c → T03b → T04a → T04b → T05a → T05b (A-E5-1…A-E5-12; question A-E5-7 on defaults) | |
 | E6 | cut: 7 cards (T01 split into T01a schema / T01b render core / T01c text, sticker, graphic nodes / T01d preview and export wiring); lane B beside E3-T04/T05: T01a → T01b → T01c, then after E3-T05: T01d → T02 → T03 → T04, all sequential (A-E6-1…A-E6-11; question A-E6-6 on defaults) | |
 | E7 | cut: 9 cards (T01 split into T01a research / T01b probe spike; T02 into T02a doc v6 / T02b render / T02c UI; T03 into T03a render / T03b UI; T04 into T04a core / T04b UI); T01a → T01b beside E5, stop for the Q-E7-1 ruling; after E5-T05b: T02a → T02b → {T02c ∥ T03a} → {T03b ∥ T04a} → T04b (A-E7-1…A-E7-11; questions A-E7-2, A-E7-7, A-E7-8, A-E7-10 on defaults) | |
-| E8 | rows listed, not cut | |
+| E8 | cut: 6 cards (T01 split into T01a research / T01b model store / T01c runner / T01d UI; T02 into T02a logic / T02b UI); third lane: T01a → stop for the Q-E8-1 ruling → T01b → T01c → T01d (after E5-T05b) → T02b, with T02a beside T01b/T01c; closes after E5 (A-E8-1…A-E8-9; questions A-E8-1 (Q-E8-1), A-E8-3 on defaults) | |
 
 ## Tasks
 
@@ -80,3 +80,9 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E7-T03b | todo | kine-builder | kine-reviewer | | 0 |
 | E7-T04a | todo | kine-builder | kine-reviewer | | 0 |
 | E7-T04b | todo | kine-builder | kine-reviewer | | 0 |
+| E8-T01a | todo | kine-researcher | kine-reviewer | | 0 |
+| E8-T01b | todo | kine-builder | kine-reviewer | | 0 |
+| E8-T01c | todo | kine-builder | kine-reviewer | | 0 |
+| E8-T02a | todo | kine-builder | kine-reviewer | | 0 |
+| E8-T01d | todo | kine-builder | kine-reviewer | | 0 |
+| E8-T02b | todo | kine-builder | kine-reviewer | | 0 |
