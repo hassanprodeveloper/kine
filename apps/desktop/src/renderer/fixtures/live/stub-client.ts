@@ -41,6 +41,8 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
   if (type === 'take.reviseEstimate') return seed.reviseEstimate;
   if (type === 'export.formats') return { formats: ['mp4_h264', 'mp4_h265', 'mov_prores_422', 'mov_prores_422_hq', 'edl', 'fcpxml'].map((format) => ({ format, available: true })) };
+  // E5-T03b: the stored waveform summaries, by asset id (empty by default).
+  if (type === 'editor.waveform') return { summary: seed.editorWaveforms?.[(payload as { assetId?: string } | undefined)?.assetId ?? ''] ?? null };
   if (type === 'editor.get') return seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 };
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'lessons.list') {
@@ -341,6 +343,13 @@ export function createStubPort(seed: LiveSeed): StubPort {
         }
         if (m.type === 'look.delete') {
           deleteLook(m);
+          return;
+        }
+        // E5-T03b: `editor.saveWaveform` stores the summary in the page's map (the call is already recorded above).
+        if (m.type === 'editor.saveWaveform') {
+          const p = m.payload as { assetId: string; summary: NonNullable<LiveSeed['editorWaveforms']>[string] };
+          seed.editorWaveforms = { ...seed.editorWaveforms, [p.assetId]: p.summary };
+          reply({ kind: 'result', id: m.id, ok: true, data: { saved: true } });
           return;
         }
         // E1-T02b: `editor.assemble` stores the seed's assembled project once (rev 0 → 1); `editor.save` is the engine's compare-and-set.

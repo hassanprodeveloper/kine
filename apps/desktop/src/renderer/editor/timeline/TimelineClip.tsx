@@ -7,6 +7,7 @@ import { Text } from '../../ui/kit';
 import type { ElementInteraction } from './element-interaction';
 import type { ResizeInteraction } from './resize-interaction';
 import { TrimHandle } from './TrimHandle';
+import { Waveform, type WaveformState } from './Waveform';
 import { loadThumbnails } from '../media/thumbnails';
 import { posterUrl } from '../media/url';
 import styles from './Timeline.module.css';
@@ -88,6 +89,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
     }
   };
   const state = audioState(element);
+  const [waveform, setWaveform] = useState<WaveformState>('loading');
   const label = scene === null ? element.name : `${element.name}, ${scene}`;
   const fill = element.type === 'audio' ? TIMELINE_TRACK_THEME.audio.fill : clipFill(element.type);
   return (
@@ -100,6 +102,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
       data-start={element.startTime}
       data-duration={element.duration}
       data-dragging={drag === null ? undefined : ''}
+      data-waveform={element.type === 'audio' ? waveform : undefined}
       className={styles.clip}
       style={drag === null ? { left, width } : { left, width, transform: `translate(${drag.x}px, ${drag.y}px)` }}
       onPointerDown={(e) => {
@@ -116,7 +119,7 @@ export function TimelineClip({ element, projectId, left, width, scene, selected,
         {element.name}
         {state === null ? null : <VolumeX aria-hidden size={12} style={{ marginLeft: 'var(--spacing-1)', verticalAlign: 'middle' }} />}
       </Text>
-      {element.type === 'audio' ? null : <Filmstrip element={element} projectId={projectId} width={width} />}
+      {element.type === 'audio' ? <Waveform element={element} projectId={projectId} width={width} onState={setWaveform} /> : <Filmstrip element={element} projectId={projectId} width={width} />}
       <TrimHandle id={element.id} name={element.name} side="left" edge={element.startTime} resize={resize} onNudge={onNudgeEdge} />
       <TrimHandle id={element.id} name={element.name} side="right" edge={element.startTime + element.duration} resize={resize} onNudge={onNudgeEdge} />
     </div>

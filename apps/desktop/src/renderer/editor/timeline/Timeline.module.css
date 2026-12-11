@@ -89,7 +89,9 @@
 
 /* A muted or hidden track dims its clips' thumbnails and edge, not the name: the clips stay live controls, so the name keeps 4.5:1 (E3-F01). */
 .lane[data-muted] .strip,
-.lane[data-hidden] .strip {
+.lane[data-hidden] .strip,
+.lane[data-muted] .waveform,
+.lane[data-hidden] .waveform {
   opacity: 0.5;
 }
 
@@ -254,6 +256,15 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  background: var(--surface-inset);
+  pointer-events: none;
+}
+
+.waveform {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   background: var(--surface-inset);
   pointer-events: none;
 }

@@ -18,7 +18,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -805,5 +805,15 @@ describe('editor-audio seed (E5-T02c)', () => {
     expect(track!.name).toBe('Audio 1');
     expect(track!.elements).toHaveLength(1);
     expect(track!.elements[0]).toMatchObject({ type: 'audio', name: 'Tone', assetId: 'audio-fixture', startTime: 0, duration: 240_000, muted: false });
+  });
+});
+
+describe('editor-audio-cached seed (E5-T03b)', () => {
+  it('stores the summary of audio-fixture: 100 × 128 then 100 × 0', () => {
+    const w = LIVE_SEEDS['editor-audio-cached']!.editorWaveforms!['audio-fixture']!;
+    expect(w.peaks).toHaveLength(200);
+    expect(w.peaks.slice(0, 100).every((p) => p === 128)).toBe(true);
+    expect(w.peaks.slice(100).every((p) => p === 0)).toBe(true);
+    expect(LIVE_SEEDS['editor-audio']!.editorWaveforms).toBeUndefined();
   });
 });

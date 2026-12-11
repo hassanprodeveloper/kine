@@ -3,7 +3,7 @@
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import { hexColor } from '../../editor/render/graphics/params';
 import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
-import type { CatalogModelsResult, EditorProject, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, EditorProject, EditorWaveform, EditorSyncChange, EditorSyncOffer, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -41,6 +41,8 @@ export interface LiveSeed {
   editor?: QueryMap['editor.get']['result'];
   /** The project `editor.assemble` stores at rev 1 on the first open (E1-T02b); the stub answers `assembled:false` when absent. */
   editorAssembled?: EditorProject;
+  /** E5-T03b: stored waveform summaries by asset id; `editor.saveWaveform` adds to it. */
+  editorWaveforms?: Record<string, EditorWaveform>;
   /** E2-T03b (A-E2-10): what the engine does while the editor is open. `StubPort.step()` sends the next step's events as one frame; the next `editor.sync` stores its project. */
   editorSyncSteps?: { events: { type: string; entityId: string; data: unknown }[]; project: EditorProject }[];
   /** E2-T04: the offers `editor.sync` answers while none is accepted. */
@@ -587,6 +589,12 @@ function editorAudioSeed(base: LiveSeed): LiveSeed {
     },
   ];
   return { ...base, editorAssembled: project };
+}
+
+/** E5-T03b: `editor-audio` with the stored summary of `audio-fixture`: 100 × 128 (the A-E5-11 tone, `round(0.501 × 255)`), then 100 × 0. */
+function editorAudioCachedSeed(base: LiveSeed): LiveSeed {
+  const peaks = [...Array.from({ length: 100 }, () => 128), ...Array.from({ length: 100 }, () => 0)];
+  return { ...editorAudioSeed(base), editorWaveforms: { 'audio-fixture': { version: 1, bucketsPerSecond: 100, durationMs: 2000, peaks } } };
 }
 
 /**
@@ -1312,6 +1320,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E6-T01d: `editor-film` plus an overlay track (graphic, sticker, text, image).
   'editor-audio': editorAudioSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
+  'editor-audio-cached': editorAudioCachedSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },
