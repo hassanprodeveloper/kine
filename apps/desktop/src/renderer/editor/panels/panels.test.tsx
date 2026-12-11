@@ -397,3 +397,28 @@ describe('Keyframe toggles (E7-T04b)', () => {
     expect((screen.getByRole('button', { name: 'Keyframe Opacity' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('Captions tab (E8-T01d)', () => {
+  const models = { defaultModelId: 'whisper-small', models: [{ id: 'whisper-small', name: 'Small', description: '', totalBytes: 302_101_039, state: 'absent', receivedBytes: 0 }] };
+  function kine() {
+    const command = vi.fn(() => Promise.resolve({ state: 'downloading' }));
+    vi.mocked(getKine).mockReturnValue({ query: vi.fn(() => Promise.resolve(models)), command, subscribe: vi.fn(() => () => undefined) } as never);
+    return command;
+  }
+  it('sends nothing until Download is pressed in the size dialog', async () => {
+    const command = kine();
+    render(setup().ui);
+    fireEvent.click(screen.getByRole('tab', { name: 'Captions' }));
+    expect(await screen.findByText('Not downloaded')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Transcribe' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Download model' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Download Small model?' });
+    expect(dialog.textContent).toContain('302.1 MB will be downloaded from Hugging Face (huggingface.co)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(command).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Download model' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Download' }));
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith('transcribe.downloadModel', { modelId: 'whisper-small' });
+  });
+});

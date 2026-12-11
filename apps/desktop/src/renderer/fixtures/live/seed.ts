@@ -38,6 +38,8 @@ export interface LiveSeed {
   editorExportPath?: 'fast' | 'render';
   /** E4-T04: how the stub engine ends an editor export: `done` (default), `hold` (stays running until `export.cancel`) or `delivery-failed`. */
   editorExportOutcome?: 'done' | 'hold' | 'delivery-failed';
+  /** E8-T01d: the state of each transcription model the stub answers for `transcribe.models` (absent when not listed). */
+  transcribeModels?: Partial<Record<'whisper-tiny' | 'whisper-small' | 'whisper-large-v3-turbo', 'absent' | 'downloading' | 'ready' | 'failed'>>;
   /** The `editor.get` answer (DL-134); the stub answers an empty project at 24 fps when absent. */
   editor?: QueryMap['editor.get']['result'];
   /** The project `editor.assemble` stores at rev 1 on the first open (E1-T02b); the stub answers `assembled:false` when absent. */
@@ -1341,6 +1343,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-audio': editorAudioSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-audio-cached': editorAudioCachedSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   'editor-effects': editorEffectsSeed(editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))))),
+  // E8-T01d: `editor-film` with the Small transcription model ready.
+  'editor-captions': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), transcribeModels: { 'whisper-small': 'ready' } },
   'editor-overlays': editorOverlaysSeed(editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))))),
   // E4-T04: the editor export dialog. `render` answers the render path, `hold` never finishes (Cancel), `fail` ends in a delivery failure.
   'editor-export': { ...editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))), editorExportPath: 'fast' },

@@ -96,6 +96,9 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `components/editor/panels/properties/components/keyframe-toggle.tsx` | `apps/desktop/src/renderer/editor/panels/properties/KeyframeToggle.tsx` | E7-T04b | press rule (a key at the playhead frame) and add/remove behaviour; UI is a kit icon `ToggleButton`; commands in `animation/commands.ts` |
 | `timeline/controllers/keyframe-drag-controller.ts` | `apps/desktop/src/renderer/editor/timeline/keyframe-drag.ts` | E7-T04b | the pure part: pointer delta to a frame-snapped, clamped time that snaps to the playhead; the controller class and the curve handles dropped |
 | keyframe markers of `timeline/components/timeline-element.tsx` | `apps/desktop/src/renderer/editor/timeline/Keyframes.tsx` | E7-T04b | one diamond per key time, keys of all paths merged; select, move, delete and key navigation rebuilt over the Kine store |
+| `services/transcription/worker.ts` | `packages/core/src/transcribe/worker.ts` | E8-T01c | rewritten for `worker_threads`: local model dir only, `allowRemoteModels=false`, chunk mapping and 30 s / 5 s chunking per research; upstream file not fetched (A-E8-T01c-4) |
+| `transcription/languages.ts` | `apps/desktop/src/renderer/editor/captions/run.ts` | E8-T01d | language names only (auto-detect plus the ten codes of the schema); the list lives in `@kine/schema` |
+| `transcription/diagnostics.ts` | `apps/desktop/src/renderer/editor/captions/run.ts` | E8-T01d | the "No audio detected…" text only (`NO_AUDIO_TEXT`); upstream file not fetched, text from the card (A-E3-17) |
 
 ## Paths per slice
 

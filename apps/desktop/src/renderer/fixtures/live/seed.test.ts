@@ -18,7 +18,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-effects', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-audio', 'editor-audio-cached', 'editor-captions', 'editor-effects', 'editor-empty', 'editor-export', 'editor-export-fail', 'editor-export-hold', 'editor-export-render', 'editor-film', 'editor-generating', 'editor-offers', 'editor-overlays', 'editor-sync', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -834,5 +834,13 @@ describe('editor-audio-cached seed (E5-T03b)', () => {
     expect(w.peaks.slice(0, 100).every((p) => p === 128)).toBe(true);
     expect(w.peaks.slice(100).every((p) => p === 0)).toBe(true);
     expect(LIVE_SEEDS['editor-audio']!.editorWaveforms).toBeUndefined();
+  });
+});
+
+describe('editor-captions seed (E8-T01d)', () => {
+  it('is editor-film with only the Small model ready', () => {
+    expect(LIVE_SEEDS['editor-captions']!.transcribeModels).toEqual({ 'whisper-small': 'ready' });
+    expect(LIVE_SEEDS['editor-captions']!.editorAssembled).toEqual(LIVE_SEEDS['editor-film']!.editorAssembled);
+    expect(LIVE_SEEDS['editor-film']!.transcribeModels).toBeUndefined();
   });
 });

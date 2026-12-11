@@ -250,3 +250,23 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+
+/* E8-T01d: the Captions tab reuses `.group` and `.groupTitle` (E6-T04); the consent dialog takes the confirm width of the scene dialogs (460). */
+.row .segment {
+  padding: 0;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+.confirm.confirm :global(.react-aria-Dialog) {
+  width: auto;
+  background: var(--overlay-background);
+  border: 1px solid var(--overlay-background);
+  border-radius: var(--kit-radius-xl);
+  padding: calc(var(--spacing-10) - 1px); /* kine-allow: hairline, border compensation */
+}

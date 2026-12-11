@@ -4,6 +4,7 @@ import { emptyEditorProject, type PreflightIssueDto, type QueryMap } from '@kine
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
 import { LIVE_PROJECT_ID, type LiveSeed } from './seed';
+import { FIXTURE_MODELS, fixtureTranscripts } from './transcripts';
 
 /** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
 const WRITE_PROMPT_DELAY_MS = 1200;
@@ -184,6 +185,21 @@ export function createStubPort(seed: LiveSeed): StubPort {
   let stepsSent = 0;
   let stepsStored = 0;
   let editorExportId: string | null = null;
+  // E8-T01d: the transcription models' states and the steps `__kineFixtureTranscribeStep()` releases, one per call.
+  const modelState = new Map<string, { state: string; receivedBytes: number }>(FIXTURE_MODELS.map((m) => [m.id, { state: seed.transcribeModels?.[m.id] ?? 'absent', receivedBytes: seed.transcribeModels?.[m.id] === 'ready' ? m.totalBytes : 0 }]));
+  const transcribeSteps: (() => void)[] = [];
+  const runs = new Map<string, string[]>();
+  const sendApp = (stream: string, type: string, data: unknown): void => {
+    seq += 1;
+    reply({ kind: 'frame', stream, fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type, entityId: 'transcribe', data }] });
+  };
+  const sendModel = (modelId: string, state: string, pct: number): void => {
+    const total = FIXTURE_MODELS.find((m) => m.id === modelId)?.totalBytes ?? 1;
+    const receivedBytes = Math.round((total * pct) / 100);
+    modelState.set(modelId, { state, receivedBytes });
+    sendApp('app', 'transcribe.model', { modelId, state, receivedBytes, totalBytes: total });
+  };
+  (globalThis as { __kineFixtureTranscribeStep?: () => void }).__kineFixtureTranscribeStep = () => transcribeSteps.shift()?.();
   return {
     commands,
     step() {
@@ -213,6 +229,44 @@ export function createStubPort(seed: LiveSeed): StubPort {
           const next = { id: DUPLICATED_VERSION_ID, version: Math.max(...seed.scriptVersions.map((v) => v.version)) + 1, source: 'edited' as const, sha256: 'fixture-duplicate', createdAt: from.createdAt + 1, approvedAt: null, ...(from.text !== undefined ? { text: from.text } : {}) };
           seed.scriptVersions = [...seed.scriptVersions, next];
           reply({ kind: 'result', id: m.id, ok: true, data: { versionId: next.id } });
+          return;
+        }
+        // E8-T01d: the transcription commands; each queues its events for `__kineFixtureTranscribeStep()`.
+        if (m.type === 'transcribe.downloadModel') {
+          const id = (m.payload as { modelId: string }).modelId;
+          reply({ kind: 'result', id: m.id, ok: true, data: { state: 'downloading' } });
+          transcribeSteps.push(() => sendModel(id, 'downloading', 0), () => sendModel(id, 'downloading', 50), () => sendModel(id, 'downloading', 100), () => sendModel(id, 'ready', 100));
+          return;
+        }
+        if (m.type === 'transcribe.cancelDownload') {
+          const id = (m.payload as { modelId: string }).modelId;
+          transcribeSteps.length = 0;
+          reply({ kind: 'result', id: m.id, ok: true, data: { cancelled: true } });
+          sendModel(id, 'absent', 0);
+          return;
+        }
+        if (m.type === 'transcribe.removeModel') {
+          const id = (m.payload as { modelId: string }).modelId;
+          reply({ kind: 'result', id: m.id, ok: true, data: { removed: true } });
+          sendModel(id, 'absent', 0);
+          return;
+        }
+        if (m.type === 'transcribe.run') {
+          const runId = 'run-1';
+          runs.set(runId, (m.payload as { assetIds: string[] }).assetIds);
+          const stream = `project:${LIVE_PROJECT_ID}`;
+          reply({ kind: 'result', id: m.id, ok: true, data: { runId } });
+          const total = runs.get(runId)?.length ?? 1;
+          transcribeSteps.push(
+            () => sendApp(stream, 'transcribe.progress', { runId, state: 'running', doneAssets: 0, totalAssets: total, pct: 50 }),
+            () => sendApp(stream, 'transcribe.progress', { runId, state: 'done', doneAssets: total, totalAssets: total, pct: 100 }),
+          );
+          return;
+        }
+        if (m.type === 'transcribe.cancel') {
+          transcribeSteps.length = 0;
+          reply({ kind: 'result', id: m.id, ok: true, data: { cancelled: true } });
+          sendApp(`project:${LIVE_PROJECT_ID}`, 'transcribe.progress', { runId: 'run-1', state: 'cancelled', doneAssets: 0, totalAssets: 1, pct: 0 });
           return;
         }
         // E6-T03, E5-T04b: an editor import answers the E6-T01d image, or the 2 s audio 'Tone' for kind audio (the call is already recorded above).
@@ -458,7 +512,13 @@ export function createStubPort(seed: LiveSeed): StubPort {
         else if (m.type === 'project.create') data = { id: '01FIXTUREFILM0000000000000', name: 'New film', slug: 'new-film', absPath: '/films/new-film', warnings: [] };
         reply({ kind: 'result', id: m.id, ok: true, data });
       } else if (m.kind === 'query') {
-        const data = answerQuery(seed, m.type ?? '', m.payload);
+        let data: unknown;
+        if (m.type === 'transcribe.models') {
+          data = { models: FIXTURE_MODELS.map((x) => ({ ...x, state: modelState.get(x.id)?.state ?? 'absent', receivedBytes: modelState.get(x.id)?.receivedBytes ?? 0 })), defaultModelId: 'whisper-small' };
+        } else if (m.type === 'transcribe.result') {
+          const runId = (m.payload as { runId: string }).runId;
+          data = { state: 'done', transcripts: fixtureTranscripts(seed.editorAssembled, runs.get(runId) ?? []) };
+        } else data = answerQuery(seed, m.type ?? '', m.payload);
         reply(
           data === undefined
             ? { kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: `fixture stub: no seed for ${m.type ?? ''}`, retryable: false, at: 0 } }

@@ -16,6 +16,7 @@ import { useEditor, useEditorStore } from '../store/context';
 import { graphicElement, imageElement, imageName, insertElementCommand, stickerElement } from '../overlays/elements';
 import { insertAudioCommand } from '../audio/insert';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
+import Captions from './Captions';
 import styles from './panels.module.css';
 
 function MediaList() {
@@ -192,6 +193,7 @@ export default function MediaPanel() {
         <Tab id="stickers" className={`react-aria-Tab ${styles.tab}`}>Stickers</Tab>
         <Tab id="graphics" className={`react-aria-Tab ${styles.tab}`}>Graphics</Tab>
         <Tab id="effects" className={`react-aria-Tab ${styles.tab}`}>Effects</Tab>
+        <Tab id="captions" className={`react-aria-Tab ${styles.tab}`}>Captions</Tab>
       </TabList>
       <TabPanel id="media" className={styles.tabPanel}>
         <ImportButtons />
@@ -208,6 +210,9 @@ export default function MediaPanel() {
       </TabPanel>
       <TabPanel id="effects" className={styles.tabPanel}>
         <EffectsTab />
+      </TabPanel>
+      <TabPanel id="captions" className={styles.tabPanel}>
+        <Captions />
       </TabPanel>
     </Tabs>
   );
