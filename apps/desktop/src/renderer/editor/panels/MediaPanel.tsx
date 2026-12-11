@@ -14,6 +14,7 @@ import { posterUrl } from '../media/url';
 import { allElements, elementById, sceneOf } from '../store/selectors';
 import { useEditor, useEditorStore } from '../store/context';
 import { graphicElement, imageElement, imageName, insertElementCommand, stickerElement } from '../overlays/elements';
+import { insertAudioCommand } from '../audio/insert';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
 import styles from './panels.module.css';
 
@@ -80,19 +81,24 @@ function MediaList() {
   );
 }
 
-/** The Media tab's "Add image…" (A-E6-8): the engine copies the picked file; the panel then inserts an `image` element (A-E6-7). */
-function AddImage() {
+/** The Media tab's "Add image…" (A-E6-8) and "Import audio…" (A-E5-8): the engine copies the picked file; the panel then inserts the element at the playhead as one undoable command. */
+function ImportButtons() {
   const ready = useEditor((s) => s.status === 'ready');
   const execute = useEditor((s) => s.execute);
   const editorStore = useEditorStore();
   const projectId = useStore(kineStore, (s) => s.ui.projectId) ?? '';
   const [error, setError] = useState<string | null>(null);
-  const add = () => {
+  const run = (kind: 'image' | 'audio') => {
     setError(null);
     getKine()
-      .command('media.import', { kind: 'image', role: 'reference', target: { editor: true } }, `project:${projectId}`)
+      .command('media.import', { kind, role: 'reference', target: { editor: true } }, `project:${projectId}`)
       .then((r) => {
         if (r.assetId === null) return;
+        if (kind === 'audio') {
+          if (r.durationMs === undefined || r.name === undefined) throw new Error('The file could not be decoded');
+          execute(insertAudioCommand({ assetId: r.assetId, name: r.name, durationMs: r.durationMs }));
+          return;
+        }
         const { project } = editorStore.getState();
         execute(insertElementCommand(imageElement(r.assetId, imageName(project))));
       })
@@ -100,7 +106,8 @@ function AddImage() {
   };
   return (
     <>
-      <Button variant="secondary" isDisabled={!ready} onPress={add}>Add image…</Button>
+      <Button variant="secondary" isDisabled={!ready} onPress={() => run('image')}>Add image…</Button>
+      <Button variant="secondary" isDisabled={!ready} onPress={() => run('audio')}>Import audio…</Button>
       {error === null ? null : <FormMessage>{error}</FormMessage>}
     </>
   );
@@ -187,7 +194,7 @@ export default function MediaPanel() {
         <Tab id="effects" className={`react-aria-Tab ${styles.tab}`}>Effects</Tab>
       </TabList>
       <TabPanel id="media" className={styles.tabPanel}>
-        <AddImage />
+        <ImportButtons />
         <MediaList />
       </TabPanel>
       <TabPanel id="text" className={styles.tabPanel}>

@@ -7,11 +7,11 @@ export const MediaRevealResultSchema = z.strictObject({});
 
 /**
  * `media.import {kind, role, target, path?}` (03 §3, 10 §6, V14-T06): copy a picked file untouched into the film and attach
- * it as a take of a video card (`{cardId}`) or a reference of a shot (`{shotId}`). A `{lookId}` target (an image, role `reference`) appends the asset to the look's `references_json` (V14-T18). An `{editor: true}` target (an image, role `reference`) stores the import and attaches it to nothing (E6-T03, A-E6-8).
+ * it as a take of a video card (`{cardId}`) or a reference of a shot (`{shotId}`). A `{lookId}` target (an image, role `reference`) appends the asset to the look's `references_json` (V14-T18). An `{editor: true}` target (an image or audio file, role `reference`; audio is allowed only here, E5-T04b, A-E5-8) stores the import and attaches it to nothing (E6-T03, A-E6-8).
  * Without `path` the engine opens the host file dialog; a cancelled dialog answers `assetId: null`.
  */
 export const MediaImportPayloadSchema = z.strictObject({
-  kind: z.enum(["video", "image"]),
+  kind: z.enum(["video", "image", "audio"]),
   role: z.enum(["take", "reference"]),
   target: z.union([
     z.strictObject({ cardId: z.string().min(1) }),
@@ -21,7 +21,7 @@ export const MediaImportPayloadSchema = z.strictObject({
   ]),
   path: z.string().min(1).optional(),
 });
-export const MediaImportResultSchema = z.strictObject({ assetId: z.string().nullable(), takeId: z.string().optional() });
+export const MediaImportResultSchema = z.strictObject({ assetId: z.string().nullable(), takeId: z.string().optional(), durationMs: z.number().optional(), name: z.string().optional() });
 
 declare module "./map" {
   interface CommandMap {

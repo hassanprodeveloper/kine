@@ -6,11 +6,13 @@ import { EditorStoreProvider } from '../store/context';
 import { createEditorStore } from '../store/editor-store';
 import { insertOverlayCommand, textElement } from '../overlays/insert';
 import { extractAudioCommand } from '../audio/extract';
+import { getKine } from '../../kine';
 import MediaPanel from './MediaPanel';
 import PropertiesPanel, { shotTake } from './PropertiesPanel';
 import { hexColor, WHITE } from '../render/graphics/params';
 const GREEN = hexColor(0x00ff00);
 
+vi.mock('../../kine', () => ({ getKine: vi.fn() }));
 afterEach(cleanup);
 // jsdom has no Web Animations; the Tabs selection indicator reads them.
 if (!('getAnimations' in Element.prototype)) Object.assign(Element.prototype, { getAnimations: () => [] });
@@ -282,5 +284,36 @@ describe('Effects tab and Effects group (E7-T02c)', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Blur' }));
     expect(store.getState().project.background).toEqual({ type: 'blur', intensity: 10 });
     expect(screen.getByRole('textbox', { name: 'Background blur' })).toBeTruthy();
+  });
+});
+
+describe('Import audio… (E5-T04b)', () => {
+  const sendWith = (result: unknown) => {
+    const command = vi.fn(() => Promise.resolve(result));
+    vi.mocked(getKine).mockReturnValue({ command } as never);
+    return command;
+  };
+  it('sends media.import for audio with the editor target and inserts the clip at the playhead', async () => {
+    const command = sendWith({ assetId: 'au1', durationMs: 2000, name: 'Tone' });
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('button', { name: 'Import audio…' }));
+    await vi.waitFor(() => expect(store.getState().project.tracks.audio).toHaveLength(1));
+    expect(command).toHaveBeenCalledWith('media.import', { kind: 'audio', role: 'reference', target: { editor: true } }, expect.any(String));
+    expect(store.getState().project.tracks.audio[0]!.elements[0]).toMatchObject({ type: 'audio', assetId: 'au1', name: 'Tone', duration: 240000 });
+  });
+  it('a cancelled dialog does nothing; an error shows in the alert', async () => {
+    sendWith({ assetId: null });
+    const a = setup();
+    render(a.ui);
+    fireEvent.click(screen.getByRole('button', { name: 'Import audio…' }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(a.store.getState().project.tracks.audio).toHaveLength(0);
+    cleanup();
+    vi.mocked(getKine).mockReturnValue({ command: vi.fn(() => Promise.reject(new Error('The file could not be decoded'))) } as never);
+    const b = setup();
+    render(b.ui);
+    fireEvent.click(screen.getByRole('button', { name: 'Import audio…' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('The file could not be decoded');
   });
 });

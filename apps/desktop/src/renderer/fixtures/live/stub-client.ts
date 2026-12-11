@@ -215,9 +215,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
           reply({ kind: 'result', id: m.id, ok: true, data: { versionId: next.id } });
           return;
         }
-        // E6-T03: an editor image import answers the E6-T01d image (the call is already recorded above).
+        // E6-T03, E5-T04b: an editor import answers the E6-T01d image, or the 2 s audio 'Tone' for kind audio (the call is already recorded above).
         if (m.type === 'media.import' && (m.payload as { target?: { editor?: boolean } } | undefined)?.target?.editor === true) {
-          reply({ kind: 'result', id: m.id, ok: true, data: { assetId: 'img-fixture' } });
+          const audio = (m.payload as { kind?: string }).kind === 'audio';
+          reply({ kind: 'result', id: m.id, ok: true, data: audio ? { assetId: 'audio-fixture', durationMs: 2000, name: 'Tone' } : { assetId: 'img-fixture' } });
           return;
         }
         // E4-T04: `export.editor` answers the seeded path, then plays `export.updated` running → done (or held, or a delivery failure).

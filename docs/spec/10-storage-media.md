@@ -117,7 +117,7 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | Step | Detail |
 |---|---|
 | Accept | `.mov` (ProRes, H.264, H.265), `.mp4`, `.png`, `.jpg`, `.webp`, audio `.wav/.mp3/.m4a` (voice refs) |
-| Copy | original copied untouched into target folder (`imports/` or card folder); never re-encoded |
+| Copy | original copied untouched into target folder (`imports/` or card folder); never re-encoded. Editor audio imports (`.mp3/.wav/.m4a/.aac/.ogg/.flac`, E5-T04b) land under `imports/<assetId>.<ext>` and need a probed duration |
 | Probe | ffprobe → codec, dims, fps, duration, audio; reject undecodable |
 | Derive | proxy + poster (ProRes decode is native in libavcodec) |
 | Target | as reference (look/shot), or as a take on a card (`origin='imported'`) |

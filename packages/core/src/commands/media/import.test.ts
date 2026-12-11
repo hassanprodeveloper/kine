@@ -103,6 +103,14 @@ const source = (name: string, bytes: Buffer): string => {
   writeFileSync(p, bytes);
   return p;
 };
+/** A tiny valid 16-bit mono PCM WAV (0.1 s of silence). */
+const wav = (): Buffer => {
+  const data = Buffer.alloc(1600);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(8000, 24); h.writeUInt32LE(16000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+};
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 const filesUnder = (root: string): string[] =>
   readdirSync(root, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
@@ -179,7 +187,7 @@ describe('media.import', () => {
     const r = await boot();
     const before = rows(r, 'SELECT COUNT(*) AS n FROM asset')[0];
     const v = await r.call('media.import', { kind: 'video', role: 'reference', target: { editor: true }, path: source('v.mp4', Buffer.from('v')) });
-    expect(v.ok ? 'ok' : v.error.message).toBe('an editor import must be an image');
+    expect(v.ok ? 'ok' : v.error.message).toBe('an editor import must be an image or audio');
     const t = await r.call('media.import', { kind: 'image', role: 'take', target: { editor: true }, path: source('t.png', Buffer.from('t')) });
     expect(t.ok ? 'ok' : t.error.code).toBe('invalid_request');
     expect(rows(r, 'SELECT COUNT(*) AS n FROM asset')[0]).toEqual(before);
@@ -189,6 +197,39 @@ describe('media.import', () => {
     const r = await boot();
     const out = await r.ok<{ assetId: string | null }>('media.import', { kind: 'image', role: 'reference', target: { editor: true } });
     expect(out.assetId).toBeNull();
+  });
+
+  it('an editor target imports a WAV as a ready audio asset with its duration and name', async () => {
+    const r = await boot();
+    const events: Array<{ id: string; kind: unknown; state: unknown }> = [];
+    r.open.events.on('asset.updated', (e) => void events.push({ id: e.entityId, kind: e.data.kind, state: e.data.state }));
+    const out = await r.ok<{ assetId: string; durationMs: number; name: string }>('media.import', { kind: 'audio', role: 'reference', target: { editor: true }, path: source('Tone.wav', wav()) });
+    expect(out).toMatchObject({ durationMs: 2000, name: 'Tone' });
+    const row = rows(r, 'SELECT kind, role, state, mime, duration_ms, rel_path FROM asset WHERE id = ?', out.assetId)[0]!;
+    expect(row).toEqual({ kind: 'audio', role: 'import', state: 'ready', mime: 'audio/wav', duration_ms: 2000, rel_path: `imports/${out.assetId}.wav` });
+    expect(existsSync(join(r.open.root, row.rel_path as string))).toBe(true);
+    expect(events).toEqual([{ id: out.assetId, kind: 'audio', state: 'ready' }]);
+  });
+
+  it('refuses audio for a card or shot target, and an audio file picked as an image', async () => {
+    const r = await boot();
+    const before = rows(r, 'SELECT COUNT(*) AS n FROM asset')[0];
+    const a = await r.call('media.import', { kind: 'audio', role: 'reference', target: { shotId: r.shotId }, path: source('a.wav', wav()) });
+    expect(a.ok ? 'ok' : a.error.message).toBe('an audio import must target the editor');
+    const b = await r.call('media.import', { kind: 'audio', role: 'take', target: { cardId: r.cardId }, path: source('b.wav', wav()) });
+    expect(b.ok ? 'ok' : b.error.code).toBe('invalid_request');
+    const c = await r.call('media.import', { kind: 'image', role: 'reference', target: { editor: true }, path: source('c.mp3', Buffer.from('x')) });
+    expect(c.ok ? 'ok' : c.error.code).toBe('invalid_request');
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM asset')[0]).toEqual(before);
+  });
+
+  it('an undecodable or duration-less audio file leaves no row and no file', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({});
+    const res = await r.call('media.import', { kind: 'audio', role: 'reference', target: { editor: true }, path: source('bad.wav', Buffer.from('junk')) });
+    expect(res.ok ? 'ok' : res.error.message).toBe('The file could not be decoded');
+    expect(rows(r, 'SELECT id FROM asset')).toEqual([]);
+    expect(filesUnder(r.open.root).filter((f) => /\.(wav|part)$/.test(f))).toEqual([]);
   });
 
   it('refuses a look reference that is a video or for an unknown look, writing nothing', async () => {
