@@ -36,4 +36,25 @@ describe("transcribe commands, query and event (E8-T01b)", () => {
     expect(e.safeParse({ modelId: "x", state: "ready", receivedBytes: 1, totalBytes: 2 }).success).toBe(false);
     expect(e.safeParse({ modelId: "whisper-tiny", state: "ready", receivedBytes: 1, totalBytes: 2, url: "https://x" }).success).toBe(false);
   });
+  it("transcribe.run and cancel (E8-T01c)", () => {
+    const c = commandSchemas["transcribe.run"]!;
+    expect(c.payload.safeParse({ assetIds: ["a"], modelId: "whisper-small", language: "auto" }).success).toBe(true);
+    expect(c.payload.safeParse({ assetIds: [], modelId: "whisper-small", language: "en" }).success).toBe(false);
+    expect(c.payload.safeParse({ assetIds: ["a", "a"], modelId: "whisper-small", language: "en" }).success).toBe(false);
+    expect(c.payload.safeParse({ assetIds: Array.from({ length: 201 }, (_, i) => `a${i}`), modelId: "whisper-small", language: "en" }).success).toBe(false);
+    expect(c.payload.safeParse({ assetIds: ["a"], modelId: "whisper-small", language: "xx" }).success).toBe(false);
+    expect(c.result.safeParse({ runId: "r1" }).success).toBe(true);
+    expect(commandSchemas["transcribe.cancel"]!.payload.safeParse({ runId: "r1" }).success).toBe(true);
+    expect(commandSchemas["transcribe.cancel"]!.result.safeParse({ cancelled: false }).success).toBe(true);
+  });
+  it("transcribe.result and transcribe.progress (E8-T01c)", () => {
+    const q = querySchemas["transcribe.result"]!;
+    expect(q.result.safeParse({ state: "done", transcripts: [{ assetId: "a", segments: [{ text: "hi", startMs: 0, endMs: 900 }] }] }).success).toBe(true);
+    expect(q.result.safeParse({ state: "failed", transcripts: [], error: "Transcription stopped unexpectedly" }).success).toBe(true);
+    expect(q.result.safeParse({ state: "paused", transcripts: [] }).success).toBe(false);
+    const e = eventSchemas["transcribe.progress"]!;
+    expect(e.safeParse({ runId: "r", state: "running", doneAssets: 1, totalAssets: 2, pct: 50 }).success).toBe(true);
+    expect(e.safeParse({ runId: "r", state: "running", doneAssets: 1, totalAssets: 2, pct: 101 }).success).toBe(false);
+    expect(e.safeParse({ runId: "r", state: "running", doneAssets: 1, totalAssets: 2, pct: 5, segments: [] }).success).toBe(false);
+  });
 });

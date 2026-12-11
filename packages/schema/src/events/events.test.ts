@@ -23,6 +23,7 @@ const samples: Record<string, unknown> = {
   "sequence.upserted": { ord: 1, status: "approved", act_label: null },
   "sequence.removed": {},
   "editor.updated": { rev: 3, origin: "auto" },
+  "transcribe.progress": { runId: "r1", state: "running", doneAssets: 0, totalAssets: 2, pct: 10 },
   "transcribe.model": { modelId: "whisper-small", state: "downloading", receivedBytes: 10, totalBytes: 100 },
   "scene.reordered": { order_key: "a1" },
   "scene.reopened": { projectId: "p1", sceneId: "s1", invalidatedCount: 2 },

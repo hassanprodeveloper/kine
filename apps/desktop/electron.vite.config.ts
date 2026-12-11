@@ -32,7 +32,15 @@ export default defineConfig({
     build: {
       // Workspace packages ship TypeScript source: bundle them. Native modules stay external (Q-1-2).
       externalizeDeps: { exclude: ['@kine/core', '@kine/schema'] },
-      rollupOptions: { external: ['better-sqlite3'] },
+      rollupOptions: {
+        // E8-T01c: onnxruntime-node is a native addon (like better-sqlite3) and stays external.
+        external: ['better-sqlite3', 'onnxruntime-node'],
+        // The transcription worker entry is emitted beside the main bundle as out/main/transcribe-worker.js (a worker_threads Worker loads a file).
+        input: {
+          index: fileURLToPath(new URL('./src/main/index.ts', import.meta.url)),
+          'transcribe-worker': fileURLToPath(new URL('../../packages/core/src/transcribe/worker.ts', import.meta.url)),
+        },
+      },
     },
   },
   preload: {

@@ -306,3 +306,5 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `transcribe.downloadModel` | downloads a model from Hugging Face; the headless walkthrough makes no network call |
 | `transcribe.cancelDownload` | acts only on a running model download (E8-T01b), which the walkthrough never starts |
 | `transcribe.removeModel` | removes files under the app-level model folder, outside the walkthrough film |
+| `transcribe.run` | decodes with ffmpeg and runs a local model in a worker; the headless host has neither (E8-T01c) |
+| `transcribe.cancel` | acts only on a running transcription, which the walkthrough never starts (E8-T01c) |

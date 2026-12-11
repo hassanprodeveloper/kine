@@ -16,10 +16,20 @@ files:
   # Ship only this platform's better-sqlite3 prebuild and no C++ sources (electron-builder unpacks any dir holding a .node).
   - '!**/node_modules/better-sqlite3/{deps,src}/**'
   - '!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node'
+  # E8-T01c: onnxruntime-node ships every platform; keep this platform's napi-v3 folder only (research (2)).
+  - '!**/node_modules/onnxruntime-node/bin/napi-v3/!(${platform})/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v3/${platform}/!(${arch})/**'
 # Q-1-109: unpack only better-sqlite3's lib/ and the platform prebuild (a .node cannot load from inside the asar).
 asarUnpack:
   - '**/node_modules/better-sqlite3/lib/**'
   - '**/node_modules/better-sqlite3/prebuilds/${platform}-${arch}.node'
+  # E8-T01c: the transcription worker is a file a worker_threads Worker loads, and onnxruntime-node (+ its common package) holds the
+  # platform's .node and runtime library. Only this platform's bin folder is packed (the `files` exclusions below).
+  - out/main/transcribe-worker.js
+  - '**/node_modules/onnxruntime-node/{lib,dist}/**'
+  - '**/node_modules/onnxruntime-node/package.json'
+  - '**/node_modules/onnxruntime-node/bin/napi-v3/${platform}/${arch}/**'
+  - '**/node_modules/onnxruntime-common/**'
 # P10-m / Q-1-41 / PL-9: repo migrations, resources/ (icon, samples), licenses. ffmpeg is per platform below.
 extraResources:
   - from: ../../migrations
